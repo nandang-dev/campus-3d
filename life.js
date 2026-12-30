@@ -1,0 +1,248 @@
+// Aktivitas kampus: lalu lintas, kendaraan keluar-masuk parkiran, dan mahasiswa.
+// Benda bergerak memakai bayangan bulat sederhana; peta bayangan utama tetap statis supaya ringan.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BARRIER } from './campus.js';
+
+let seed = 20261;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const pick = a => a[Math.floor(rnd() * a.length)];
+
+/* ---------- Jalur pejalan kaki: titik [x, z] dan sambungannya ---------- */
+const GROUND = {
+  pts: {
+    rL: [-60, 28.45], g0: [0, 28.45], rR: [60, 28.45], g1: [0, 25.5], gs: [0, 23.4], s1: [-4, 23.4], s2: [-8.8, 23.4], foot: [-9.93, 21.85], gm: [0, 22.95], g2: [0, 21.4], z: [0, 17.4], t: [0, 14.8], d: [0, 12.4], q2: [0, 8.95], q1: [0, 8.3], sv2: [-1.2, 8.95], sv1: [-1.2, 8.3], l1: [0, 7], c1: [0, 1], c2: [0, -5], ar: [0, -10.6],
+    lib: [-4.7, 7], caf: [4.4, 7], lq: [-4.7, 4.6], lr: [-3.3, 2.5], lay: [-3.3, 1], fa: [-3.4, -4.2], fb: [-2.9, -7.2], fo: [-7, -7.3], aul: [2.4, 1], a1: [3.4, 22.95], a2: [7.2, 23.2], a3: [7, 26.1],
+    gR: [2.4, -10.7], p0: [2.4, -13.6], pA: [5.6, -13.6], pB: [5.6, -16.6], pE: [5.6, -19.12], fA: [3.4, -19.12], fB: [1.7, -19.12], fF: [-.7, -19.12], fI: [-3.3, -19.12], fC: [7.3, -19.12], fD: [9.3, -19.12], fE: [11.2, -19.12],
+    pX: [5.6, -22.1], pD: [5.6, -28.1], pY: [8.2, -28.3], k0: [8.5, -29.6], k1: [8.65, -37], k2: [8.6, -40], gL: [-5, -10.6], w1: [-6, -13.2], w2: [-6.2, -14.5], mus: [-8, -14.5],
+  },
+  chains: ['rL g0 rR', 'gs s1 s2 foot', 'g0 g1 gs gm g2 z t d q2 q1 l1 c1 c2 ar', 'l1 lib lq lr lay fa fb fo', 'l1 caf', 'q1 sv1', 'q2 sv2', 'c1 aul', 'gm a1 a2 a3', 'ar gR p0 pA pB pE pX pD pY k0 k1 k2', 'pE fA fB fF fI', 'pE fC fD fE', 'ar gL w1 w2 mus'],
+  rest: ['sv1', 'sv2', 'a1', 'a2', 'a3', 'fA', 'fB', 'fF', 'fI', 'fC', 'fD', 'fE', 'lib', 'caf', 'lay', 'fo', 'aul', 'mus', 'k2', 'rL', 'rR', 'gL'],
+};
+const UPPER = {
+  pts: { f: [0, 10.9], fl: [-5.5, 10.8], fr: [5.5, 10.8], c0: [0, 6.2], c1: [0, 1], c2: [0, -2.4], c3: [0, -8.2], r: [0, -10.7], rl: [-5, -10.7], rr: [6, -10.7], a: [-2.4, 6.2], b: [2.4, 6.2], c: [-2.4, .15], k1: [0, .15], k2: [0, -1.35], d: [2.4, 1], e: [-2.4, -1.35], g: [-2.4, -8.2], h: [2.4, -8.2] },
+  chains: ['f c0 c1 k1 k2 c2 c3 r', 'fl f fr', 'rl r rr', 'a c0 b', 'c k1', 'c1 d', 'e k2', 'g c3 h'],
+  rest: ['fl', 'fr', 'rl', 'rr', 'a', 'b', 'c', 'd', 'e', 'g', 'h'],
+};
+// Lantai 2 tersambung ke halaman lewat tangga luar: foot <-> top
+const SECOND = { pts: { ...UPPER.pts, g: [-3, -7.4], k3: [-.75, -4.4], k4: [-.85, -6.35], k5: [.75, -4.4], k6: [.75, -7.4], bl: [-10.8, 10.3], bk: [-10.8, -10.6], br: [10.8, 10.3], bq: [10.8, -10.6], h: [2.1, -7.45], top: [-10.4, 12.4], t1: [-9.6, 10.95] }, chains: ['f c0 c1 k1 k2 c2', 'fl f fr', 'rl r rr', 'a c0 b', 'c k1', 'c1 d', 'e k2', 'c2 k3 k4 g', 'c2 k5 k6 h', 't1 bl bk rl', 'fr br bq rr', 'top t1 fl'], rest: UPPER.rest, portal: 'top' };
+GROUND.portal = 'foot';
+export const GRAPHS = { 1: GROUND, 2: SECOND, 3: UPPER };
+for (const g of [GROUND, UPPER, SECOND]) {
+  g.links = Object.fromEntries(Object.keys(g.pts).map(k => [k, []]));
+  for (const c of g.chains) c.split(' ').forEach((k, i, a) => { if (i) { g.links[k].push(a[i - 1]); g.links[a[i - 1]].push(k); } });
+  for (const k of Object.keys(g.pts)) if (!g.links[k].length) { delete g.pts[k]; delete g.links[k]; } // titik tanpa sambungan tidak boleh jadi tempat muncul orang
+}
+function route(g, from, to) {
+  const prev = { [from]: null }, q = [from];
+  while (q.length && !(to in prev)) { const k = q.shift(); for (const n of g.links[k]) if (!(n in prev)) { prev[n] = k; q.push(n); } }
+  if (!(to in prev)) return []; // tidak tersambung: jangan berputar tanpa henti
+  const out = []; for (let k = to; k !== from; k = prev[k]) out.unshift(k); return out;
+}
+
+/* ---------- Jalur kendaraan (lajur kiri, seperti di Indonesia) ---------- */
+const ROAD_IN = [[-95, 30.2], [-40, 30.2], [-14, 30.2], [-8.6, 29.4], [-6.6, 26.6], [-6.5, 23.5], [-7, 19.6], [-9.5, 15.75], [-12.6, 13.9], [-14.9, 10.7], [-16.5, 5], [-16.6, -4], [-16.6, -18], [-15.4, -24], [-10.6, -26.3], [-9, -26.35], [-4.5, -26.35], [0, -26.2], [7, -26.4], [10.8, -29.6]];
+const ROAD_OUT = [[11.4, -29.8], [10.6, -25], [5, -23.7], [-3, -23.52], [-9, -23.5], [-12.7, -22.4], [-14, -17], [-14, -4], [-14, 6], [-13.6, 11.3], [-12.2, 13.9], [-9.5, 15.75], [-6.2, 18.3], [-2, 19.3], [5.5, 19.4], [9.3, 21], [9.95, 24.5], [10.1, 27], [12.2, 29.7], [17, 30.2], [50, 30.2], [95, 30.2]];
+const curve = pts => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'); c.arcLengthDivisions = pts.length * 40; c.len = c.getLength(); return c; };
+
+export function createLife({ scene, make, seats, slots, ground, flight }) {
+  const root = new THREE.Group(), campusRoot = new THREE.Group(); root.add(campusRoot); scene.add(root);
+
+  /* ---------- Orang (instanced) ---------- */
+  const WALK = { 1: 30, 2: 9, 3: 8 }, sitting = seats.filter(s => s[6] || rnd() < .5);
+  const total = WALK[1] + WALK[2] + WALK[3] + sitting.length, hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  const geo = {
+    torso: new THREE.CylinderGeometry(.175, .15, .56, 10).scale(1.12, 1, .68).translate(0, 1.1, 0), head: new THREE.SphereGeometry(.112, 12, 10).translate(0, 1.54, 0),
+    hair: new THREE.SphereGeometry(.128, 12, 8, 0, Math.PI * 2, 0, 1.75).rotateX(-.42).translate(0, 1.555, -.012), drape: new THREE.CylinderGeometry(.11, .215, .34, 10).scale(1, 1, .8).translate(0, 1.32, 0),
+    bag: new THREE.BoxGeometry(.27, .38, .13).translate(0, 1.13, -.18), leg: new THREE.BoxGeometry(.13, .84, .15).translate(0, -.42, 0), arm: new THREE.BoxGeometry(.075, .56, .085).translate(0, -.26, 0),
+  };
+  const inst = (g, n, m = {}) => { const o = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: .85, ...m }), n); o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); campusRoot.add(o); return o; };
+  const P = { torso: inst(geo.torso, total), head: inst(geo.head, total), hair: inst(geo.hair, total), drape: inst(geo.drape, total), bag: inst(geo.bag, total), legL: inst(geo.leg, total), legR: inst(geo.leg, total), armL: inst(geo.arm, total), armR: inst(geo.arm, total) };
+  const blobGeo = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2), blobMat = new THREE.MeshBasicMaterial({ color: '#101418', transparent: true, opacity: .26, depthWrite: false });
+  const blobs = new THREE.InstancedMesh(blobGeo, blobMat, total); blobs.frustumCulled = false; campusRoot.add(blobs);
+
+  const SHIRT = ['#d9534a', '#2f6f9f', '#f0c04a', '#f4f2ec', '#4c8f6a', '#7a5a9a', '#e08a4a', '#38424c', '#a8c6d8'], PANTS = ['#2b3442', '#3b3b3f', '#5a4a3c', '#20262d', '#6d7480'], SKIN = ['#c68e63', '#b57c52', '#d6a57c', '#a56d45'], VEIL = ['#e9dcc6', '#2f3f58', '#b56a78', '#5f7f6a', '#1f2226', '#c9b2d6'];
+  const vehicles = [], people = [], col = new THREE.Color();
+  function person(i) {
+    const veil = rnd() < .38, shirt = pick(SHIRT), pants = pick(PANTS), skin = pick(SKIN), top = veil ? pick(VEIL) : pick(['#15120f', '#241a13', '#2e2119']);
+    for (const [k, v] of Object.entries({ torso: shirt, head: skin, hair: top, drape: top, bag: pick(['#24303c', '#8a3b32', '#3d5a45', '#55504a']), legL: pants, legR: pants, armL: shirt, armR: shirt })) P[k].setColorAt(i, col.set(v));
+    return { i, veil, bag: rnd() < .6, size: .93 + rnd() * .13, phase: rnd() * 6.28 };
+  }
+  const base = new THREE.Matrix4(), part = new THREE.Matrix4(), rot = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), vs = new THREE.Vector3(), vp = new THREE.Vector3();
+  function hide(p) { for (const k in P) P[k].setMatrixAt(p.i, hidden); blobs.setMatrixAt(p.i, hidden); }
+  function pose(p, x, y, z, yaw, swing, sit) {
+    base.compose(vp.set(x, y - (sit ? .36 : 0), z), q.setFromAxisAngle(up, yaw), vs.setScalar(p.size));
+    for (const k of ['torso', 'head', 'hair']) P[k].setMatrixAt(p.i, base);
+    P.drape.setMatrixAt(p.i, p.veil ? base : hidden); P.bag.setMatrixAt(p.i, p.bag && !sit ? base : hidden);
+    const limb = (m, lx, ly, a, len = 1) => { part.makeTranslation(lx, ly, 0).multiply(rot.makeRotationX(a)); if (len !== 1) part.scale(vs.set(1, len, 1)); m.setMatrixAt(p.i, part.premultiply(base)); };
+    limb(P.legL, .085, .86, sit ? -1.5 : swing, sit ? .55 : 1); limb(P.legR, -.085, .86, sit ? -1.5 : -swing, sit ? .55 : 1);
+    limb(P.armL, .225, 1.35, sit ? -.95 : -swing * .8); limb(P.armR, -.225, 1.35, sit ? -.95 + swing : swing * .8);
+    blobs.setMatrixAt(p.i, sit ? hidden : part.makeScale(.27, 1, .27).setPosition(x, y + .045, z));
+  }
+  const spots = new Map();
+  for (const f of [1, 2, 3]) for (let n = 0; n < WALK[f]; n++) {
+    const g = GRAPHS[f], p = person(people.length), at = pick(Object.keys(g.pts).filter(k => k !== 'rL' && k !== 'rR')), [x, z] = g.pts[at];
+    people.push(Object.assign(p, { f, g, at, x, z, y: 0, yaw: rnd() * 6, path: [], wait: rnd() * 3, speed: 1.05 + rnd() * .45, side: .14 + rnd() * .16, step: 0 }));
+  }
+  for (const [f, x, z, dir, y, optional, , stand] of sitting) people.push(Object.assign(person(people.length), stand && { bag: false }, { stand, f, x, z, optional, court: y < .1 && z < -13.4 && z > -22.5, sit: true, y, yaw: [Math.PI / 2, -Math.PI / 2, 0, Math.PI][dir] ?? dir }));
+
+  let courtOpen = true; // food court tutup: tidak ada yang duduk atau menuju ke sana
+  /** Apakah langkah berikutnya memotong jalur kendaraan yang sedang mendekat? Yang sudah di jalur terus berjalan (kendaraan yang mengalah). */
+  function crossing(x, z, ux, uz) {
+    for (const v of vehicles) {
+      if (!v.on || v.v < .15) continue;
+      const m = v.back ? -1 : 1, hx = v.hx * m, hz = v.hz * m, edge = v.wide + .5, side = (a, b) => Math.abs((a - v.x) * hz - (b - v.z) * hx), ahead = (x - v.x) * hx + (z - v.z) * hz;
+      if (ahead > -v.long - .6 && ahead < v.long + 1 + v.v * 2 && side(x, z) >= edge && side(x + ux * .7, z + uz * .7) < edge) return true;
+      if (v.leg !== undefined && Math.abs(x - v.x) < 14 && Math.abs(z - v.z) < 14 && (v.state === 'in' || v.state === 'out')) { // kendaraan yang sedang menikung: periksa lintasannya, bukan arah hidungnya
+        const { c } = v.trips[v.state][v.leg]; for (let d = 0; d < v.long + 1 + v.v * 2; d += .8) { const q = c.getPointAt(Math.min(1, (v.s + d) / c.len)); if (Math.hypot(x - q.x, z - q.z) >= edge && Math.hypot(x + ux * .7 - q.x, z + uz * .7 - q.z) < edge) return true; }
+      }
+    }
+    return false;
+  }
+  /** Mahasiswa memilih naik/turun, sambil menjaga lantai 2 tidak kosong atau penuh sesak. */
+  function takeStairs(p) {
+    if (!p.g.portal || p.at === p.g.portal || rnd() > .3) return false;
+    const n = people.filter(o => !o.sit && (o.stair ? o.stair.dir > 0 : (o.path.length > 0 && o.goal === o.g.portal) ? o.f === 1 : o.f === 2)).length; // termasuk yang sedang menuju tangga
+    return p.f === 1 ? n < 11 : n > 6;
+  }
+  function climb(p, dt) {
+    const s = p.stair, v = p.speed * .55 * dt; s.d += v * s.dir; s.o += (s.dir * -.45 - s.o) * Math.min(1, dt * 1.5); // tetap di kiri menurut arah jalannya
+    const q = flight.point(s.d, s.o), want = Math.atan2(q.ux * s.dir, q.uz * s.dir), y = flight.height(s.d);
+    p.x = q.x; p.z = q.z; p.step += v; p.y += (y - p.y) * Math.min(1, dt * 9); p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * Math.min(1, dt * 6);
+    pose(p, p.x, p.y, p.z, p.yaw, Math.sin(p.step * 6.5 + p.phase) * .5, false);
+    if (s.dir > 0 ? s.d > flight.len + .2 : s.d < -.6) { p.f = s.dir > 0 ? 2 : 1; p.g = GRAPHS[p.f]; p.at = p.g.portal; p.stair = null; p.path = []; }
+  }
+  function stepPerson(p, dt, t) {
+    if (p.sit) return pose(p, p.x, p.y, p.z, p.yaw + Math.sin(t * .4 + p.phase) * .07, Math.sin(t * 1.3 + p.phase) * .08, !p.stand);
+    if (p.stair) return climb(p, dt);
+    let moving = false;
+    if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0 && spots.get(p.spot) === p) spots.delete(p.spot); }
+    else {
+      if (!p.path.length) { // tujuan baru; titik istirahat dipakai satu orang
+        const to = takeStairs(p) ? p.g.portal : pick(p.g.rest.filter(k => k !== p.at && (courtOpen || !/^f[A-I]$/.test(k)) && !spots.has(p.f + k) && !people.some(o => o !== p && o.f === p.f && o.goal === k && o.path?.length))) ?? p.at; if (to === p.at || spots.has(p.f + to)) { p.wait = .4; } else { p.path = route(p.g, p.at, to); p.goal = to; }
+      }
+      if (p.path.length) {
+        const [ax, az] = p.g.pts[p.at], [bx, bz] = p.g.pts[p.path[0]], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+        const tx = bx + uz * p.side, tz = bz - ux * p.side, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), s = p.speed * dt; // sedikit ke kiri, supaya berpapasan
+        if (p.f === 1 && crossing(p.x, p.z, dx / d, dz / d)) { /* tunggu kendaraan lewat */ }
+        else if (d < Math.max(.12, s)) {
+          p.at = p.path.shift();
+          if (!p.path.length && p.goal === p.g.portal) p.stair = { d: flight.project(p.x, p.z).d, o: flight.project(p.x, p.z).o, dir: p.f === 1 ? 1 : -1 };
+          else if (!p.path.length) { if (spots.has(p.f + p.goal)) p.wait = .3; else { p.spot = p.f + p.goal; spots.set(p.spot, p); p.wait = 3 + rnd() * 9; } }
+        } else { p.x += dx / d * s; p.z += dz / d * s; p.step += s; moving = true; const want = Math.atan2(dx, dz); p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * Math.min(1, dt * 8); }
+      }
+    }
+    const y = ground(p.f, p.x, p.z); p.y += (y - p.y) * Math.min(1, p.y ? dt * 10 : 1);
+    pose(p, p.x, p.y, p.z, p.yaw, moving ? Math.sin(p.step * 4.6 + p.phase) * .55 : Math.sin(t * .8 + p.phase) * .04, false);
+  }
+
+  /* ---------- Kendaraan ---------- */
+  function build(parts) {
+    const g = new THREE.Group(), by = new Map(); for (const [geom, m] of parts) (by.get(m) ?? by.set(m, []).get(m)).push(geom);
+    for (const [m, list] of by) g.add(new THREE.Mesh(mergeGeometries(list), m)); return g;
+  }
+  const riderParts = [[new THREE.CylinderGeometry(.17, .15, .55, 9).rotateZ(-.18).translate(-.28, 1.1, 0), 0], [new THREE.SphereGeometry(.15, 12, 10).translate(-.2, 1.52, 0), 1], ...[-1, 1].flatMap(s => [[new THREE.BoxGeometry(.5, .13, .13).rotateZ(-.12).translate(-.1, .78, s * .15), 2], [new THREE.BoxGeometry(.12, .45, .12).translate(.12, .52, s * .16), 2], [new THREE.BoxGeometry(.52, .08, .08).rotateZ(-.45).translate(.05, 1.17, s * .22), 0]])];
+  function vehicle(kind, parent) {
+    const g = build(make[kind](vehicles.length)), long = kind === 'car' ? 2.2 : .95, v = { id: vehicles.length, kind, g, long, wide: kind === 'car' ? .92 : .35, v: 0, x: 0, z: 200, hx: 1, hz: 0, on: false };
+    if (kind === 'motor') { const ms = [pick(SHIRT), pick(['#f2f2f0', '#b3261e', '#22262a', '#2d4f73']), pick(PANTS)].map(color => new THREE.MeshStandardMaterial({ color, roughness: .7 })); v.rider = build(riderParts.map(([a, m]) => [a.clone(), ms[m]])); g.add(v.rider); }
+    const b = new THREE.Mesh(blobGeo, blobMat); b.scale.set(long * 1.12, 1, v.wide * 1.35); b.position.y = .062; g.add(b);
+    g.visible = false; parent.add(g); vehicles.push(v); return v;
+  }
+  // Lalu lintas jalan raya: tampil di kedua mode
+  const through = Array.from({ length: 9 }, (_, i) => Object.assign(vehicle(i % 2 ? 'motor' : 'car', root), { lane: i % 3 === 0 ? 1 : -1, on: true, cruise: 6.5 + rnd() * 2.5 }));
+  through.forEach((v, i) => { v.x = -90 + i * 20 + rnd() * 6; });
+  // Kendaraan kampus: masing-masing punya petak kosong sendiri
+  const fleet = [];
+  function resident(kind, inn, back, out, parkedFirst) {
+    const v = Object.assign(vehicle(kind, campusRoot), { trips: { in: [{ c: curve([...ROAD_IN, ...inn]) }], out: [{ c: curve(back), reverse: true }, { c: curve([...out, ...ROAD_OUT]) }] }, state: parkedFirst ? 'parked' : 'away', timer: (parkedFirst ? 14 : 1) + rnd() * 26 });
+    for (const st of ['in', 'out']) { const t = v.trips[st].at(-1); for (let s = 0; s < t.c.len; s += .1) { const p = t.c.getPointAt(s / t.c.len); if (p.z < -22.8 && p.z > -27 && (st === 'in' ? p.x >= BARRIER.in : p.x <= BARRIER.out)) { t.gate = s; break; } } } // jarak ke palang di sepanjang lintasan
+    v.guest = kind === 'car' && fleet.length % 2 === 1; fleet.push(v); if (parkedFirst) { const c = v.trips.in[0].c; place(v, c.getPointAt(1), c.getTangentAt(1), false); v.on = true; if (v.rider) v.rider.visible = false; }
+  }
+  function place(v, p, t, reverse) { const s = reverse ? -1 : 1; v.x = p.x; v.z = p.z; v.hx = t.x * s; v.hz = t.z * s; v.g.position.set(p.x, 0, p.z); v.g.rotation.y = Math.atan2(-v.hz, v.hx); }
+  [[5.8, -36.1], [15.5, -31.7], [5.8, -43.9], [15.5, -39.5]].forEach(([x, z], i) => { const s = x < 10 ? -1 : 1; resident('car', [[11.1, z + 6.5], [11.1 + s * .2, z + 2.6], [11 + s * 2.4, z + .25], [x - s * 1, z], [x, z]], [[x, z], [x - s * 2.4, z], [11 + s * .2, z - 1.6], [11, z - 4.2]], [[11, z - 4.2], [11.2, z + 1], [11.3, z + 4]].filter(p => p[1] < -30.4), i < 2); });
+  slots.slice(0, 6).forEach(([x, z], i) => { const s = x < 9 ? -1 : 1, n = z > -49.7 ? 1 : -1, far = Math.abs(x - 10) > 2.5; resident('motor', [[11.1, -40], [10.8, -46.5], ...(far ? [[10 + s * 1.3, -49.3], [x - s * 1.4, -49.8]] : [[10.2, -48.6]]), [x, -49.8 + n * 1.1], [x, z]], [[x, z], [x, -49.9 + n * .6], [x + s * .5, -49.9]], [[x + s * .5, -49.9], [x - s * 1.2, -49.7], ...(far ? [[11.4 + s * .8, -49]] : []), [11.4, -45.5], [11.3, -38]], i % 2 === 0); });
+
+  // Palang parkir: turun menutup jalur, naik setelah kartu di-tap atau tamu selesai di mesin
+  const arms = Object.fromEntries([['in', -1], ['out', 1]].map(([k, side]) => { const g = build(make.arm(side)); g.position.set(BARRIER[k], 1.02, BARRIER.z); campusRoot.add(g); return [k, { g, side, a: 0 }]; }));
+  function moveArms(dt) {
+    for (const k in arms) { const m = arms[k], open = fleet.some(v => v.state === k && v.paid && v.trips[k][v.leg]?.gate && v.s < v.trips[k][v.leg].gate + v.long + .4); m.a = Math.max(0, Math.min(1, m.a + (open ? dt : -dt) / .9)); m.g.rotation.x = -m.side * m.a * 1.42; }
+  }
+  /** Kecepatan maksimum di dekat palang: berhenti, tap, tunggu palang naik. */
+  function atGate(v, gate, dt) {
+    const stop = gate - v.long - .5 - v.s; if (stop < -.6 && v.paid && arms[v.state].a > .9) return 99;
+    if (!v.paid) { if (stop < .2) { v.tap += dt; if (v.tap > (v.guest ? (v.state === 'in' ? 2.5 : 4) : 1.2)) v.paid = true; return 0; } return .15 + stop * .8; }
+    return arms[v.state].a > .9 || stop < -v.long ? 99 : 0;
+  }
+
+  let phase = 'in', last = 0, batch = 0;
+  const busy = () => fleet.some(v => v.state === 'in' || v.state === 'out');
+  function direct(dt) { // kolong tangga hanya satu lajur: masuk dan keluar bergantian per rombongan
+    last += dt; for (const v of fleet) if (v.state === 'away' || v.state === 'parked') v.timer -= dt;
+    const ready = ph => fleet.filter(v => v.state === (ph === 'in' ? 'away' : 'parked') && v.timer <= 0).sort((a, b) => a.timer - b.timer)[0];
+    if (!busy()) { batch = 0; const other = phase === 'in' ? 'out' : 'in'; if (ready(other)) phase = other; }
+    const v = batch < 3 && last > 5 && ready(phase); if (!v) return;
+    if (phase === 'in' && through.some(o => o.lane === 1 && o.x < -78)) return;
+    if (phase === 'out' && fleet.some(o => o.state === 'out' && (!o.leg || o.z < -22))) return; // keluar dari petak satu per satu
+    v.state = phase; v.paid = false; v.tap = 0; v.leg = 0; v.s = 0; v.v = phase === 'in' ? 6 : 0; v.on = true; if (v.rider) v.rider.visible = true; last = 0; batch++;
+  }
+  /** Jarak bebas menyusuri lintasan sendiri, jadi tetap benar di tikungan: antre di belakang rombongan, berhenti untuk orang. */
+  function pathGap(v, c, reverse, player) {
+    let best = 99; const front = [], last = v.leg === v.trips[v.state].length - 1, done = k => k.state === 'in' ? k.s : k.s - k.trips.out[k.leg].c.len; // masuk diukur dari awal jalan, keluar dari ujung jalan
+    if (last) for (const o of fleet) if (o !== v && o.state === v.state && o.leg === v.leg) { const d = done(o) - done(v); if (d > 0 || (d === 0 && o.id < v.id)) { best = Math.min(best, d - v.long - o.long); if (Math.hypot(o.x - v.x, o.z - v.z) < 14) front.push(o); } }
+    const walkers = campusRoot.visible ? people.filter(p => p.f === 1 && !p.sit && !p.stair && p.shown && Math.abs(p.x - v.x) < 10 && Math.abs(p.z - v.z) < 10) : []; for (const p of [...walkers]) if (p.path.length && p.wait <= 0) walkers.push({ x: p.x + Math.sin(p.yaw) * .8, z: p.z + Math.cos(p.yaw) * .8 }); // termasuk posisinya sesaat lagi
+    if (player) walkers.push(player);
+    const body = (o, x, z) => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.hx + dz * o.hz) < o.long + v.wide + .2 && Math.abs(dx * o.hz - dz * o.hx) < o.wide + v.wide + .2; }; // jalur berbelok balik: dekat walau jarak lintasannya jauh
+    if (walkers.length || front.length) for (let d = v.long * .5; d < Math.min(9, c.len - v.s + v.long); d += .5) {
+      const u = Math.min(1, (v.s + d) / c.len), q = c.getPointAt(u), over = Math.max(0, v.s + d - c.len), t = c.getTangentAt(u), x = q.x + t.x * over, z = q.z + t.z * over;
+      if (walkers.some(p => Math.hypot(p.x - x, p.z - z) < v.wide + .45)) { best = Math.min(best, d - v.long - .3); break; }
+      if (front.some(o => body(o, x, z))) { best = Math.min(best, d - v.long); break; }
+    }
+    return best;
+  }
+  function gap(v, dir, player) { // jarak bebas di depan kendaraan
+    let best = 99; const hx = v.hx * dir, hz = v.hz * dir;
+    const see = (x, z, r, long) => { const dx = x - v.x, dz = z - v.z, f = dx * hx + dz * hz, l = Math.abs(dx * hz - dz * hx); if (f > 0 && f < 14 && l < v.wide + r) best = Math.min(best, f - v.long - long); };
+    for (const o of vehicles) if (o !== v && o.on && !(v.state && o.state === v.state && o.leg === v.leg && v.leg === v.trips[v.state].length - 1)) {
+      const dx = v.x - o.x, dz = v.z - o.z, mutual = dx * o.hx + dz * o.hz > 0 && Math.abs(dx * o.hz - dz * o.hx) < o.wide + v.wide; // saling berhadapan: id kecil jalan dulu
+      if (o.state === 'parked' || (mutual && v.id < o.id)) continue; const along = Math.abs(o.hx * hx + o.hz * hz), across = Math.abs(o.hx * hz - o.hz * hx); // ukuran o dilihat dari arah v
+      see(o.x, o.z, along * o.wide + across * o.long, along * o.long + across * o.wide);
+    }
+    if (campusRoot.visible) for (const p of people) if (p.f === 1 && !p.sit && !p.stair && p.shown) see(p.x, p.z, .42, .5);
+    if (player) see(player.x, player.z, .5, .8);
+    return best;
+  }
+  const ease = (v, want, dt) => { v.v += Math.max(-9 * dt, Math.min(2.4 * dt, want - v.v)); if (v.v < .02) v.v = 0; };
+  function drive(dt, player) {
+    for (const v of through) {
+      v.hx = v.lane; v.hz = 0; const g = gap(v, 1, player); ease(v, Math.min(v.cruise, Math.max(0, (g - 1.6) * 1.3)), dt); v.x += v.lane * v.v * dt;
+      if (Math.abs(v.x) > 95) { v.x = -95 * v.lane; if (vehicles.some(o => o !== v && o.on && Math.abs(o.x - v.x) < 9 && Math.abs(o.z - (v.lane > 0 ? 30.2 : 33.9)) < 1.5)) v.x -= 12 * v.lane; }
+      v.z = v.lane > 0 ? 30.2 : 33.9; v.g.position.set(v.x, 0, v.z); v.g.rotation.y = v.lane > 0 ? 0 : Math.PI; v.g.visible = Math.abs(v.x) < 95.5;
+    }
+    if (!campusRoot.visible) return;
+    direct(dt); moveArms(dt);
+    for (const v of fleet) {
+      v.g.visible = v.on; if (v.state !== 'in' && v.state !== 'out') continue;
+      const { c, reverse } = v.trips[v.state][v.leg], left = c.len - v.s, lastLeg = v.leg === v.trips[v.state].length - 1, stop = !lastLeg || v.state === 'in';
+      let want = reverse ? 1.1 : v.z > 28.8 ? (v.state === 'in' && v.x > -26 ? 4 : 7.5) : left < 9 && v.state === 'in' ? 1.7 : 3.6;
+      if (stop) want = Math.min(want, .25 + left * .9);
+      if (v.s > 0 || !v.leg) want = Math.min(want, Math.max(0, (Math.min(gap(v, reverse ? -1 : 1, player), pathGap(v, c, reverse, player)) - .9) * 1.2));
+      const { gate } = v.trips[v.state][v.leg]; if (gate) want = Math.min(want, atGate(v, gate, dt));
+      if (v.state === 'out' && v.x > 9 && v.z > 23.5 && v.z < 26.5 && vehicles.some(o => o.on && o !== v && o.z > 29 && o.z < 31.5 && o.x > -16 && o.x < 15)) want = 0; // beri jalan sebelum masuk jalan raya
+      v.back = !!reverse; ease(v, want, dt); v.s = Math.min(c.len, v.s + v.v * dt); const u = v.s / c.len; place(v, c.getPointAt(u), c.getTangentAt(u), reverse);
+      if (c.len - v.s < .03) {
+        if (!lastLeg) { v.leg++; v.s = 0; v.v = 0; } else if (v.state === 'in') { v.state = 'parked'; v.v = 0; v.back = false; v.timer = 22 + rnd() * 35; if (v.rider) v.rider.visible = false; } else { v.state = 'away'; v.on = false; v.timer = 6 + rnd() * 16; v.x = 0; v.z = 200; }
+      }
+    }
+  }
+
+  let time = 0;
+  /** floors: lantai teratas yang tampil; night 0..1; player: posisi pemain di halaman, atau null. */
+  function update(dt, { dream, teras = true, floors, night, open = true, player }) {
+    courtOpen = open;
+    time += dt; campusRoot.visible = dream; drive(dt, player); if (!dream) return;
+    const part = night > .5 ? .4 : 1;
+    for (const p of people) { p.shown = p.f <= floors && (teras || !p.optional) && (open || !p.court) && ((p.i * 7 % 10) / 10 < part || (p.court && p.stand)); if (p.shown) stepPerson(p, dt, time); else hide(p); }
+    for (const k in P) P[k].instanceMatrix.needsUpdate = true; blobs.instanceMatrix.needsUpdate = true;
+  }
+  return { root, update, vehicles, fleet, people };
+}
