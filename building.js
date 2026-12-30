@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildCampus, blockers, LEVEL, ROOMS, STAIR, ALLEY, LOT, YARD, FLOOR_TITLE, RAMP, CAFE_STEP, SECRET, options } from './campus.js';
+import { buildCampus, blockers, LEVEL, ROOMS, STAIR, ALLEY, LOT, YARD, FLOOR_TITLE, RAMP, CAFE_STEP, SECRET, rails3, options } from './campus.js';
 import { createWalk } from './walk.js';
 import { createLife } from './life.js';
 import { createFlight } from './flight.js';
@@ -596,7 +596,7 @@ const walk = createWalk({
     1: { rects: [], polys: [YARD], lines: YARD.map((p, i) => [p, YARD[(i + 1) % YARD.length]]) },
     2: { rects: [[9.95, 11.25, -14.9, -11.9]], polys: [plan(mainOutline(0).all), plan(wingOutline(-.2)), landing.poly], lines: landing.rails },
     4: { rects: [[9.95, 11.25, -14.9, -12.9], [9.3, 12.7, -13.1, -8.9]], polys: [] },
-    3: { rects: [[9.95, 11.25, -14.9, -12.6]], polys: [plan(mainOutline(.7).all), plan(wingOutline(.6))] },
+    3: { rects: [[9.95, 11.25, -14.9, -12.6]], polys: [plan(mainOutline(.7).all), plan(wingOutline(.6))], lines: rails3(wingOutline).flatMap(r => { const p = plan(r); return p.slice(1).map((q, i) => [p[i], q]); }) },
   },
   rise: (f, x, z) => {
     if (f === 3) return z < -11.6 && x < wingEdge(z) ? .24 : 0;
