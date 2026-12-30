@@ -594,9 +594,9 @@ const walk = createWalk({
   camera, canvas, stick: $('stick'), flight,
   areas: {
     1: { rects: [], polys: [YARD], lines: YARD.map((p, i) => [p, YARD[(i + 1) % YARD.length]]) },
-    2: { rects: [[9.95, 11.25, -14.9, -11.9]], polys: [plan(mainOutline(0).all), plan(wingOutline(-.2)), landing.poly], lines: landing.rails },
-    4: { rects: [[9.95, 11.25, -14.9, -12.9], [9.3, 12.7, -13.1, -8.9]], polys: [] },
-    3: { rects: [[9.95, 11.25, -14.9, -12.6]], polys: [plan(mainOutline(.7).all), plan(wingOutline(.6))], lines: rails3(wingOutline).flatMap(r => { const p = plan(r); return p.slice(1).map((q, i) => [p[i], q]); }) },
+    2: { rects: [[9.9, 11.25, -14.4, -11.9]], polys: [plan(mainOutline(0).all), plan(wingOutline(-.2)), landing.poly], lines: landing.rails },
+    4: { rects: [[9.9, 11.25, -14.4, -12.9], [9.3, 12.7, -13.1, -8.9]], polys: [] },
+    3: { rects: [[9.9, 11.25, -14.4, -12.6]], polys: [plan(mainOutline(.7).all), plan(wingOutline(.6))], lines: rails3(wingOutline).flatMap(r => { const p = plan(r); return p.slice(1).map((q, i) => [p[i], q]); }) },
   },
   rise: (f, x, z) => {
     if (f === 3) return z < -11.6 && x < wingEdge(z) ? .24 : 0;

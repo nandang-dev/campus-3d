@@ -41,10 +41,10 @@ export function createWalk({ flight, camera, canvas, stick, areas, rise, zoneNam
   function moveSpiral(x, z) {
     const from = polar(pos.x, pos.z); let { r, a } = polar(x, z);
     if (spin === null) {
-      if (Math.abs(a) > .5) return;
+      if (Math.abs(a) > SPIRAL.door) return;
       spin = floor - 1 + a / (2 * Math.PI); pos.x = x; pos.z = z; yaw = a - Math.PI / 2; return; // arahkan pandangan ke arah naik
     }
-    if (r > SPIRAL.r - .06 && Math.abs(a) < .5 && Math.abs(spin - Math.round(spin)) < .1 && r - from.r > .6 * Math.hypot(x - pos.x, z - pos.z)) { floor = Math.round(spin) + 1; spin = null; pos.x = SPIRAL.x + Math.sin(a) * (SPIRAL.r + .02); pos.z = SPIRAL.z + Math.cos(a) * (SPIRAL.r + .02); return; }
+    if (r > SPIRAL.r - .06 && Math.abs(a) < SPIRAL.door && Math.abs(spin - Math.round(spin)) < .1 && r - from.r > .6 * Math.hypot(x - pos.x, z - pos.z)) { floor = Math.round(spin) + 1; spin = null; pos.x = SPIRAL.x + Math.sin(a) * (SPIRAL.r + .02); pos.z = SPIRAL.z + Math.cos(a) * (SPIRAL.r + .02); return; }
     const da = Math.atan2(Math.sin(a - from.a), Math.cos(a - from.a)), next = spin + da / (2 * Math.PI);
     if (Math.abs(da) > .6 || next < -.08 || next > 3.08) return;
     r = Math.max(.42, Math.min(SPIRAL.r - .06, r)); spin = next; yaw += da;
@@ -73,7 +73,7 @@ export function createWalk({ flight, camera, canvas, stick, areas, rise, zoneNam
     if (enterFlight(x, z)) return;
     const near = polar(x, z);
     if (spin !== null || near.r < SPIRAL.r) return moveSpiral(x, z);
-    if (near.r < SPIRAL.r + .5 && Math.abs(near.a) > .5) return; // sirip luar tangga putar
+    if (near.r < SPIRAL.fin + .24 && Math.abs(near.a) > SPIRAL.door) return; // sirip luar tangga putar
     if (onStair(x, z) && !(floor === 1 && !climb && (z < STAIR.mid || x > 6))) { // di lantai 1, bawah jalur B dan bordes adalah lorong ke toilet
       if (x > STAIR.x2 - RADIUS || z < STAIR.zB + .15 || z > STAIR.zA - .15 || (x < STAIR.x1 && Math.abs(z - STAIR.mid) < .12)) return;
       if (!climb) { const lower = z > STAIR.mid ? floor : floor - 1; if (lower < 1 || lower > 2) return; climb = lower; }

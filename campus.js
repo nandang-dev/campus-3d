@@ -80,8 +80,8 @@ export const BARRIER = { z: -24.9, in: -6.7, out: -7.3, x0: -9.6, x1: -4.4 };
 export const CAFE_STEP = { x0: 5.85, x1: 7.15, z0: 11.5, z1: 12.2, z2: 13.1 };
 /** Pintu rahasia dari bar kafe ke dapur: bukaan z0..z1 di sekat x = wall, tersamar sebagai rak gelas di x. */
 export const SECRET = { x: 8.95, wall: 9.2, z0: 6.3, z1: 7.4 };
-/** Tangga putar baja di luar sudut belakang: pusat dan radius injakan. */
-export const SPIRAL = { x: 10.6, z: -15.75, r: 1.1 };
+/** Tangga putar baja di luar sudut belakang, jalur utama ke food court: diameter injakan 3,2 m, lebar bersih ± 1,3 m supaya dua orang bisa papasan. r = batas pijakan orang, rail = pegangan, tread = tepi injakan, fin = sirip luar, door = setengah bukaan (rad). */
+export const SPIRAL = { x: 10.5, z: -15.55, r: 1.5, rail: 1.55, tread: 1.6, fin: 1.72, door: .4 };
 
 /* Batas tanah dari citra satelit (meter, bisa meleset ± 1-2 m). ALLEY = tepi gang samping; di samping gedung gang menempel ke dinding (foto Street View). */
 export const ALLEY = [[12.05, -11.9], [13.3, -19.7], [16.3, -25.1], [18.6, -32], [20.1, -40.4], [18.8, -44.1], [16.1, -51.5], [14.4, -54.8], [9, -66], [2, -80]];
@@ -526,8 +526,8 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
   /* ---------- Tangga putar & tandon air di atap ---------- */
   const steelGreen = M({ color: '#24584a', roughness: .45, metalness: .35 }), inox = M({ color: '#c3c9cb', roughness: .28, metalness: .65 }), pipeBlue = M({ color: '#2f6f9f', roughness: .5 });
   const around = (a, r, y) => [SPIRAL.x + Math.sin(a) * r, y, SPIRAL.z + Math.cos(a) * r];
-  function spiralTurn(y0) { // satu putaran = 20 anak tangga = 4.3 m
-    const N = 20, st = 2 * Math.PI / N, dy = 4.3 / N;
+  function spiralTurn(y0) { // satu putaran = 22 anak tangga = 4.3 m (tinggi ± 19,5 cm)
+    const N = 22, st = 2 * Math.PI / N, dy = 4.3 / N;
     if (y0 < 8) { // tiang pancang (paku bumi) beton 40 cm, menerus dari tanah sampai lantai 3; injakan dijepit gelang baja
       cyl(SPIRAL.x, y0, y0 + 4.3, SPIRAL.z, .2, .2, c.wall, 24);
       if (y0 < 1) cyl(SPIRAL.x, 0, .12, SPIRAL.z, .42, .42, c.wall, 24); // kepala pondasi
@@ -535,18 +535,18 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     } else { cyl(SPIRAL.x, y0, y0 + .06, SPIRAL.z, .22, .22, steelGreen, 24); cyl(SPIRAL.x, y0, y0 + 4.3, SPIRAL.z, .1, .1, steelGreen, 16); } // lantai 3 ke atap: pipa baja di atas pelat kepala tiang
     for (let i = 0; i < N; i++) {
       const a = i * st, y = y0 + (i + 1) * dy, w = st * .56, s = new THREE.Shape();
-      s.moveTo(Math.sin(a - w) * .08, -Math.cos(a - w) * .08); for (const k of [-1, -.33, .33, 1]) s.lineTo(Math.sin(a + w * k) * 1.2, -Math.cos(a + w * k) * 1.2); s.closePath();
+      s.moveTo(Math.sin(a - w) * .08, -Math.cos(a - w) * .08); for (const k of [-1, -.33, .33, 1]) s.lineTo(Math.sin(a + w * k) * SPIRAL.tread, -Math.cos(a + w * k) * SPIRAL.tread); s.closePath();
       const g = new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false }); g.rotateX(-Math.PI / 2); add(g, c.steel, T(SPIRAL.x, y - .05, SPIRAL.z));
-      if (i > 1 && i < N - 1) { const [x, , z] = around(a, 1.17, 0); cyl(x, y, y + .95, z, .015, .015, steelGreen, 6); }
+      if (i > 1 && i < N - 1) { const [x, , z] = around(a, SPIRAL.rail, 0); cyl(x, y, y + .95, z, .015, .015, steelGreen, 6); }
     }
-    const rail = new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, k) => { const t = (1.6 + (N - 3.2) * k / 39) / N; return new THREE.Vector3(...around(t * 2 * Math.PI, 1.17, y0 + t * 4.3 + 1.05)); }));
+    const rail = new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, k) => { const t = (1.6 + (N - 3.2) * k / 39) / N; return new THREE.Vector3(...around(t * 2 * Math.PI, SPIRAL.rail, y0 + t * 4.3 + 1.05)); }));
     add(new THREE.TubeGeometry(rail, 60, .028, 6), c.oak);
-    for (let k = 0; k < 26; k++) { const a = k * 2 * Math.PI / 26, e = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(e) < .62) continue; const g = new THREE.BoxGeometry(.045, 4.3, .13), [x, , z] = around(a, 1.38, 0); add(g, c.wall, T(x, y0 + 2.15, z, a)); } // sirip tegak: pelindung sekaligus fasad
-    const ring = new THREE.TorusGeometry(1.38, .04, 6, 40, 2 * Math.PI - 1.24); ring.rotateX(Math.PI / 2); ring.rotateY(-Math.PI / 2 + .62 + 0); add(ring, steelGreen, T(SPIRAL.x, y0 + 4.26, SPIRAL.z));
+    for (let k = 0; k < 34; k++) { const a = k * 2 * Math.PI / 34, e = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(e) < .62) continue; const g = new THREE.BoxGeometry(.045, 4.3, .13), [x, , z] = around(a, SPIRAL.fin, 0); add(g, c.wall, T(x, y0 + 2.15, z, a)); } // sirip tegak: pelindung sekaligus fasad
+    const ring = new THREE.TorusGeometry(SPIRAL.fin, .04, 6, 40, 2 * Math.PI - 1.24); ring.rotateX(Math.PI / 2); ring.rotateY(-Math.PI / 2 + .62 + 0); add(ring, steelGreen, T(SPIRAL.x, y0 + 4.26, SPIRAL.z));
   }
   function bridge(y, z1) { // jembatan dari tangga ke tepi lantai
-    box(9.85, 11.35, y - .1, y, SPIRAL.z + 1.05, z1, c.steel);
-    for (const x of [9.87, 11.33]) { box(x - .025, x + .025, y + .98, y + 1.04, SPIRAL.z + 1.2, z1, c.oak); for (let z = SPIRAL.z + 1.22; z <= z1; z += .16) box(x - .01, x + .01, y, y + 1, z - .01, z + .01, steelGreen); }
+    box(9.85, 11.35, y - .1, y, SPIRAL.z + 1.5, z1, c.steel);
+    for (const x of [9.87, 11.33]) { box(x - .025, x + .025, y + .98, y + 1.04, SPIRAL.z + 1.6, z1, c.oak); for (let z = SPIRAL.z + 1.62; z <= z1; z += .16) box(x - .01, x + .01, y, y + 1, z - .01, z + .01, steelGreen); }
   }
   [1, 2, 3].forEach(f => inside('f' + f, () => { spiralTurn((f - 1) * 4.3); if (f > 1) bridge((f - 1) * 4.3, f === 2 ? -12.1 : -13.1); }));
   inside('roof', () => {
@@ -557,11 +557,11 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     const slats = (x0, x1, z0, z1) => { for (let y = 13.3; y < 15.3; y += .2) box(x0, x1, y, y + .11, z0, z1, c.oak); };
     slats(8.98, 9.03, -13.3, -8.6); slats(12.97, 13.02, -13.3, -8.6); slats(9, 13, -8.63, -8.58); slats(9, 9.85, -13.32, -13.27); slats(11.35, 13, -13.32, -13.27);
     for (const [x, z] of [[9, -13.3], [9, -11], [9, -8.6], [11, -8.6], [13, -8.6], [13, -11], [13, -13.3], [9.85, -13.3], [11.35, -13.3]]) box(x - .05, x + .05, 13.1, 15.4, z - .05, z + .05, c.frame);
-    for (const [y, x, m] of [[13.3, 9.3, pipeBlue], [13.45, 9.42, inox]]) { box(x - .03, x + .03, y - .03, y + .03, -14.5, -9.9, m); for (const z of [-10, -11.95]) box(x, 9.7, y - .03, y + .03, z - .03, z + .03, m); }
+    for (const [y, x, m] of [[13.3, 11.63, pipeBlue], [13.45, 11.75, inox]]) { box(x - .03, x + .03, y - .03, y + .03, -13.3, -9.9, m); for (const z of [-10, -11.95]) box(10.9, x, y - .03, y + .03, z - .03, z + .03, m); }
   });
-  // Pipa tegak rapi di samping tangga: naik dari pompa, turun ke tiap lantai
-  inside('f1', () => { box(7.9, 9, 0, 1.2, -15.3, -14.2, steelGreen); for (let y = .2; y < 1.1; y += .15) box(7.95, 8.95, y, y + .05, -14.2, -14.17, c.steel); box(7.8, 9.1, 1.2, 1.28, -15.4, -14.1, c.wall); block(1, 7.9, 9, -15.3, -14.2); });
-  for (const f of [1, 2, 3]) inside('f' + f, () => { const y0 = f === 1 ? .3 : (f - 1) * 4.3, y1 = f * 4.3 + (f === 3 ? .55 : 0); cyl(9.3, y0, y1, -14.5, .045, .045, pipeBlue, 10); cyl(9.42, y0, y1, -14.5, .045, .045, inox, 10); for (let y = y0 + 1; y < y1; y += 1.4) box(9.22, 9.75, y, y + .05, -14.56, -14.44, c.frame); if (f > 1) box(9.27, 9.33, y0 - .25, y0 - .19, -14.5, f === 2 ? -12.6 : -13.3, pipeBlue); });
+  // Rumah pompa di pojok tembok dan pipa tegak di sebelahnya, supaya jalur kaki tangga -> food court bebas
+  inside('f1', () => { box(10.95, 11.85, 0, 1.2, -12.95, -12.25, steelGreen); for (let y = .2; y < 1.1; y += .15) box(11, 11.8, y, y + .05, -12.98, -12.95, c.steel); box(10.88, 11.92, 1.2, 1.28, -13.02, -12.18, c.wall); block(1, 10.95, 11.85, -12.95, -12.25); });
+  for (const f of [1, 2, 3]) inside('f' + f, () => { const y0 = f === 1 ? .3 : (f - 1) * 4.3, y1 = f * 4.3 + (f === 3 ? .55 : 0); cyl(11.63, y0, y1, -13.3, .045, .045, pipeBlue, 10); cyl(11.75, y0, y1, -13.3, .045, .045, inox, 10); for (let y = y0 + 1; y < y1; y += 1.4) box(11.33, 11.83, y, y + .05, -13.36, -13.24, c.frame); if (f === 2) box(11.6, 11.66, y0 - .25, y0 - .19, -13.3, -12.1, pipeBlue); });
 
   /* ---------- Papan nama ruangan ---------- */
   const signs = [], plates = new Map();
@@ -698,7 +698,7 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     box(4.62, 6.58, 2.7, 2.78, -16.49, -16.41, c.frame); box(4.65, 6.55, 2.6, 2.75, -22.42, -22.32, c.frame); for (const x of [4.7, 6.5]) { cyl(x, 0, 2.6, -22.37, .045, .045, c.frame, 12); block(1, x - .05, x + .05, -22.42, -22.32); }
     hang('Food court warga', 5.6, 2.5, -16.42, .3, 0); hang('Buka 08.00 - 21.00', 5.6, 2.25, -16.42, .16, 0); hang('Food court warga', 5.6, 2.42, -22.44, .3, BACK);
     // Wastafel cuci tangan di belakang kotak panel, tempat cuci piring bersama, dan tempat sampah terpilah
-    box(7.95, 8.95, .02, 1.75, -15.38, -15.32, c.board); box(7.95, 8.95, .6, .85, -15.7, -15.38, c.board); block(1, 7.9, 9, -15.7, -15.3); for (const x of [8.2, 8.7]) { cyl(x, .851, .856, -15.55, .12, .12, c.steel, 16); box(x - .015, x + .015, 1.02, 1.05, -15.52, -15.38, c.steel); } box(8.05, 8.85, 1.15, 1.65, -15.39, -15.38, c.screen);
+    box(7.75, 8.75, .02, 1.75, -14.78, -14.72, c.board); box(7.75, 8.75, .6, .85, -15.1, -14.78, c.board); block(1, 7.7, 8.8, -15.1, -14.7); for (const x of [8, 8.5]) { cyl(x, .851, .856, -14.95, .12, .12, c.steel, 16); box(x - .015, x + .015, 1.02, 1.05, -14.92, -14.78, c.steel); } box(7.85, 8.65, 1.15, 1.65, -14.79, -14.78, c.screen);
     box(12.15, 12.75, .02, .9, -18.45, -17.45, c.steel); for (const z of [-18.2, -17.7]) box(12.25, 12.65, .9, .91, z - .18, z + .18, c.dark); block(1, 12.1, 12.8, -18.45, -17.45);
     for (const [i, m] of [c.accent, c.books[2], c.books[1]].entries()) { box(10.95 + i * .38, 11.27 + i * .38, .02, .8, -18.2, -17.85, m); box(10.93 + i * .38, 11.29 + i * .38, .8, .85, -18.22, -17.83, c.dark); } block(1, 10.93, 12.05, -18.22, -17.83);
   }
