@@ -1,7 +1,7 @@
 // Isi versi "Impian": interior tiap lantai, taman depan, dan lampu.
 // Semua geometri di sini masuk fase 'd' (dream), jadi hanya tampil di mode Impian.
 import * as THREE from 'three';
-import { PARK, PARKING_ROOMS, buildParking } from './parking.js';
+import { GATE, PARK, PARKING_ROOMS, buildParking } from './parking.js';
 import { FLOOR4_ROOMS, FLOOR5_ROOMS, UPPER_WALL_SIGNS, UPPER_DOOR_SIGNS, buildUpper } from './floor4.js';
 import { QIBLA, heading } from './compass.js';
 import { createRobots } from './robots.js';
@@ -78,8 +78,6 @@ const DOOR_SIGNS = [
 
 /** Ramp kursi roda 1:10 di kiri tangga depan (meter): x0 di bordes teras lobi, x1 di halaman. `edge`/`front` = batas bordes. */
 export const RAMP = { x0: -4.65, x1: -9.15, z0: 11.75, z1: 12.85, h: .45, edge: -3.4, front: 14.45 };
-/** Palang parkir di belakang musala: pulau mesin di tengah, x palang masuk/keluar. */
-export const BARRIER = { z: -24.9, in: -6.7, out: -7.3, x0: -9.6, x1: -4.4 };
 /** Bordes pintu kafe (z0..z1) dan tiga anak tangga (z1..z2) ke kafe outdoor. */
 export const CAFE_STEP = { x0: 5.85, x1: 7.15, z0: 11.5, z1: 12.2, z2: 13.1 };
 /** Pintu rahasia dari bar kafe ke dapur: bukaan z0..z1 di sekat x = wall, tersamar sebagai rak gelas di x. */
@@ -96,7 +94,7 @@ export const LOT = [...ALLEY.slice(0, 8), [1.8, -58.7], [0, -44.4], [1.8, -37.6]
 export const YARD = [[12.05, 27.72], [12.05, -11.9], ...LOT.slice(1, 14), [-18.2, 27.72]];
 
 /** Isi yang bisa ditampilkan atau dihilangkan pengguna. */
-export const options = { teras: true, stt: false, dome: 'b', park: 0, up: 0, folds: {} }; // stt = lahan diperluas; dome = fase isi dome: 'b' olahraga, 'e' acara, 'r' robotika; park = tahap perluasan parkir 0..2; up = jumlah lantai tambahan 0..2; folds = sekat yang sedang dibuka, per id FOLDS
+export const options = { teras: true, stt: false, dome: 'b', park: 0, up: 0, bus: [], folds: {} }; // stt = lahan diperluas; dome = fase isi dome: 'b' olahraga, 'e' acara, 'r' robotika; park = tahap perluasan parkir 0..2; up = jumlah lantai tambahan 0..2; bus = daftar kendaraan tour yang datang, kunci TOUR; folds = sekat yang sedang dibuka, per id FOLDS
 
 export const FLOOR_TITLE = { 1: 'Lantai 1: ruang publik', 2: 'Lantai 2: kelas, lab komputer & studio', 3: 'Lantai 3: kelas & lab IoT', 4: 'Lantai 4: lab, kelas & riset', 5: 'Lantai 5: lab, kelas & riset' };
 
@@ -693,7 +691,7 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     rods(x0, x1, .12, 1.85, z); for (const x of [x0, x1]) box(x - .03, x + .03, .08, 1.9, z - .03, z + .03, c.frame);
     for (const x of [x0 + .4, x1 - .4]) { const g = new THREE.CylinderGeometry(.07, .07, .05, 12); g.rotateX(Math.PI / 2); add(g, c.steel, T(x, .09, z)); }
   }
-  const LAWNS = [[-4.1, -1.4, 21.7, 22.5], [-4.1, -1.4, 24.3, 25.1], [1.4, 8.1, 21.7, 27.5], [-18, -13, 21.5, 27.5], [10.6, 11.75, 17.6, 18.7], [-6.9, -5.9, 14.3, 15.6]];
+  const LAWNS = [[-4.1, -1.4, 21.7, 22.5], [-4.1, -1.4, 24.3, 25.1], [1.4, 8.1, 21.7, 27], [10.6, 11.75, 17.6, 18.7], [-6.9, -5.9, 14.3, 15.6]];
   const lampPost = (x, z) => { block(1, x - .06, x + .06, z - .06, z + .06); cyl(x, 0, 2.7, z, .06, .04, c.dark, 8); add(new THREE.SphereGeometry(.17, 14, 10), c.lamp, T(x, 2.82, z)); };
   /* ---------- Food court warga di plaza belakang ---------- */
   const during = (l, p, fn) => at(l, p, () => raw(fn)); // p: 'o' = food court buka, 'x' = tutup
@@ -776,13 +774,19 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     const lin = curve(LANE_IN), lout = curve(LANE_OUT);
     strip(lin, 3.9, .03, road.drive, 0, .3); strip(lout, 3.7, .035, road.drive);
     const near = (x, z) => { let best = 0, d = 1e9; for (let t = 0; t <= 1; t += .002) { const p = lin.getPointAt(t), e = Math.hypot(p.x - x, p.z - z); if (e < d) { d = e; best = t; } } return best; };
-    for (const [x, z] of [[-6.4, 26.5], [-4, -25], [10.5, -32], [10.5, -41]]) arrow(lin, near(x, z)); for (const t of [.36, .9]) arrow(lout, t);
-    during('site', '0', () => { for (const [x, z] of [[-7.6, 18.2], [-15.4, 2], [-15.4, -14]]) arrow(lin, near(x, z)); }); during('site', '1', () => arrow(curve([[-13.6, 11.3], [-12.2, 13.9], [-9.5, 15.75], [-6.2, 18.3]]), .85)); // kolong tangga jadi jalur keluar saja
+    for (const [x, z] of [[-6.4, 26.5]]) arrow(lin, near(x, z)); for (const t of [.36, .9]) arrow(lout, t);
+    // Marka dua arah, lajur kiri; ry 0 = ke belakang (-z), kepala = ujung panah yang digambar
+    const mark = (x, z, ry) => { const g = new THREE.ShapeGeometry(new THREE.Shape(([[-.12, -1], [.12, -1], [.12, .2], [.4, .2], [0, 1], [-.4, .2], [-.12, .2]]).map(q => new THREE.Vector2(...q)))); g.rotateX(-Math.PI / 2); add(g, road.line, T(x, .06, z, ry)); };
+    during('site', '0', () => { for (const z of [3, -6, -16]) { mark(-16.75, z, 0); mark(-13.95, z, Math.PI); } });
+    for (const x of [-7.5, 1.5]) { mark(x, -26.3, -Math.PI / 2); mark(x, -23.7, Math.PI / 2); }
+    for (const z of [-34, -42]) { mark(9.5, z, 0); mark(11.8, z, Math.PI); }
+    mark(-9.75, 15.6, -2.2); mark(-5.4, 18.75, -1.75); // kolong tangga satu arah: hanya keluar
+    cyl(-6.55, 0, 2.3, 14.9, .035, .035, c.steel, 10); hang('Dilarang masuk', -6.55, 2.3, 14.96, .2, .5);
     box(-12.4, -9.1, 0, .03, 21, 27.4, c.path); // jalan setapak ke kaki tangga
     // Jalur samping 6 m, memutar di belakang sayap, lalu masuk ke tanah belakang
     flatPoly(LOT, .012, c.lawn);
     box(-18.2, -12.4, -.1, .022, -27.8, 10.8, road.drive); box(-12.4, 13.2, -.1, .022, -27.8, -22.2, road.drive); box(8.1, 13.2, -.1, .022, -53.2, -27.8, road.drive);
-    during('site', '0', () => { for (let z = 5; z > -20; z -= 2.6) box(-15.36, -15.24, .022, .036, z - 1.3, z, road.line); }); for (let x = -11; x < 7; x += 2.6) if (x < -10 || x > -4.4) box(x, x + 1.3, .022, .036, -25.06, -24.94, road.line);
+    during('site', '0', () => { for (let z = 10; z > -20; z -= 2.6) box(-15.36, -15.24, .022, .036, z - 1.3, z, road.line); }); for (let z = -31.5; z > -45; z -= 2.6) box(10.59, 10.71, .024, .04, z - 1.3, z, road.line); for (let x = -12.4; x < 3; x += 2.6) box(x, x + 1.3, .022, .036, -25.06, -24.94, road.line);
     // Parkir mobil: 5 petak kiri (petak pertama jadi gudang), 7 petak kanan
     const bay = (x0, x1, z, n, full, face, p0) => {
       box(x0, x1, -.1, .024, z - n * 2.6, z, road.drive);
@@ -798,34 +802,31 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
       const s = z < -50 ? -1 : 1, g = new THREE.BoxGeometry(x1 - x0, .07, 2.5); g.rotateX(s * .12); add(g, c.accent, T((x0 + x1) / 2, 2.5, z));
       for (let i = 0; i <= 4; i++) for (const o of [-1.1, 1.1]) cyl(x0 + .15 + (x1 - x0 - .3) * i / 4, 0, 2.5 - s * o * .12, z + o, .05, .05, c.steel, 8);
     }
-    for (const [text, x, y, z, ry] of [['Parkir Mobil', 6.75, 2.3, -28.67, 0], ['Parkir Motor', 4.8, 2.2, -45.95, 0], ['Parkir', -17.2, 1.9, 9.6, 0]]) { const only = text === 'Parkir' ? '0' : 'd', put = only === '0' ? fn => during('site', '0', fn) : fn => fn();
-      const { ratio, m } = plate(text), b = new THREE.Mesh(new THREE.BoxGeometry(.36 * ratio, .36, .04), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(x, y, z); b.rotation.y = ry; signs.push(['site' + only, b]);
-      put(() => { for (const s of [-.45, .45]) cyl(x + s, 0, y - .1, z - .04, .03, .03, c.steel, 8); });
+    for (const [text, x, y, z, ry] of [['Parkir Mobil', 6.75, 2.3, -28.67, 0], ['Parkir Motor', 4.8, 2.2, -45.95, 0]]) {
+      const { ratio, m } = plate(text), b = new THREE.Mesh(new THREE.BoxGeometry(.36 * ratio, .36, .04), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(x, y, z); b.rotation.y = ry; signs.push(['sited', b]);
+      for (const s of [-.45, .45]) cyl(x + s, 0, y - .1, z - .04, .03, .03, c.steel, 8);
     }
     // Plaza belakang: meja payung dan kios kantin
     flatPoly([[-4.4, -11.8], [12, -11.8], [13.2, -19.7], [14.6, -22.2], [-4.4, -22.2]], .02, c.path);
     // Dua pohon di pinggir teras belakang, tajuknya kecil supaya tidak menyentuh balkon
     for (const x of [4.15, 7.5]) { box(x - .4, x + .4, 0, .3, -13.1, -12.35, c.wall); box(x - .34, x + .34, .3, .32, -13.04, -12.41, mat.soil); block(1, x - .4, x + .4, -13.1, -12.35); tree(x, -12.8, 2.5, .78, mat.leaf); }
     foodCourt(); for (const [x, z] of [[2.92, -16.45], [7.9, -16.35], [-.9, -14.3]]) lampPost(x, z);
-    // Palang parkir: pulau mesin di antara dua jalur, di sisi sopir (setir kanan) untuk arah masuk maupun keluar
-    {
-during('site', '0', () => {
-      const { z, x0, x1 } = BARRIER;
-      box(x0, x1, 0, .16, z - .3, z + .3, road.kerb); block(1, x0, x1, z - .3, z + .3);
-      for (const x of [x0, x1]) { cyl(x, .16, .95, z, .07, .07, c.flagRed, 14); cyl(x, .5, .62, z, .073, .073, c.flagWhite, 14); }
-      for (const [x, side] of [[BARRIER.in, -1], [BARRIER.out, 1]]) { box(x - .16, x + .16, .16, 1.12, z - .16, z + .16, c.accent); box(x - .18, x + .18, 1.12, 1.16, z - .18, z + .18, c.frame); }
-      for (const [x, side] of [[-8.9, -1], [-5.1, 1]]) { // mesin tap & tiket, layar menghadap jalurnya
-        box(x - .17, x + .17, .16, 1.45, z - .17, z + .17, c.frame); const f = z + side * .17, q = (a, b, y0, y1, m) => box(x + a, x + b, y0, y1, Math.min(f, f + side * .015), Math.max(f, f + side * .015), m);
-        q(-.12, .12, 1.12, 1.36, c.screen); q(-.09, .09, .92, 1.06, c.lamp); q(-.1, .1, .74, .78, c.board);
-      }
-      for (const [x, text, ry] of [[x0 + .12, 'Tap KTM / Ambil tiket', -RIGHT], [x1 - .12, 'Tap KTM / Bayar tamu', RIGHT]]) { cyl(x, .16, 2.3, z, .035, .035, c.steel, 10); hang(text, x + (ry < 0 ? -.05 : .05), 2.3, z, .2, ry, 'site0'); }
-      for (const [x, a, b] of [[-10, -27.35, -25.3], [-3.95, -24.5, -22.5]]) box(x - .1, x + .1, .022, .038, a, b, road.line); // garis berhenti
-      // Pos jaga di dinding musala, mengawasi kedua jalur dan membantu tamu
-      const [a, b, p, q] = [-7.7, -5.7, -22.4, -21.25];
-      box(a, b, 0, .06, p, q, c.tile); box(a, b, .06, .95, p, p + .08, c.wall); box(a + .06, b - .06, .95, 1.95, p + .02, p + .05, c.pane); box(a, b, 1.95, 2.3, p, p + .08, c.wall); box(b - .08, b, .06, 2.3, p, q, c.wall); box(a - .12, b + .12, 2.3, 2.38, p - .12, q, c.accent);
-      box(a + .1, b - .1, .75, .79, p + .08, p + .45, c.oak); box(a + 1.1, a + 1.5, .85, 1.12, p + .16, p + .19, c.screen); block(1, a, b, p, p + .45); block(1, b - .08, b, p, q);
-      hang('Pos parkir', (a + b) / 2, 2.13, p - .03, .2, BACK, 'site0'); crowd.push({ x: a + .75, z: q - .42, yaw: Math.PI, y: .06, stand: true, phase: '0' });
-      });
+    // Palang parkir: mesin di sisi kanan jalur, tepat di sisi sopir (setir kanan)
+    for (const [k, text] of [['in', 'Tap KTM / Ambil tiket'], ['out', 'Tap KTM / Bayar tamu']]) {
+      const { x, z, yaw, long, tap: [a, b], face } = GATE[k], put = (px, pz, ry, w, y0, y1, d, m, f = 0) => add(new THREE.BoxGeometry(w, y1 - y0, d).translate(0, (y0 + y1) / 2, f), m, T(px, 0, pz, ry));
+      put(x, z, yaw, .3, 0, 1.12, .3, c.accent); put(x, z, yaw, .34, 1.12, 1.16, .34, c.frame); block(1, x - .17, x + .17, z - .17, z + .17);
+      put(a, b, face, .34, 0, 1.45, .3, c.frame); put(a, b, face, .24, 1.12, 1.36, .015, c.screen, .158); put(a, b, face, .18, .92, 1.06, .015, c.lamp, .158); put(a, b, face, .2, .74, .78, .015, c.board, .158); block(1, a - .17, a + .17, b - .17, b + .17);
+      const ex = x + Math.sin(yaw) * long, ez = z + Math.cos(yaw) * long; put(ex, ez, yaw, .1, 0, .98, .1, c.steel); block(1, ex - .06, ex + .06, ez - .06, ez + .06); // tiang penyangga ujung palang
+      hang(text, a - Math.sin(face) * .1, 1.62, b - Math.cos(face) * .1, .16, face);
+    }
+    { // Petugas parkir di palang keluar: melayani tamu tanpa KTM atau uang elektronik, di sisi sopir dan di luar aspal
+      const yaw = 2.42, put = (x, z, w, y0, y1, d, m) => add(new THREE.BoxGeometry(w, y1 - y0, d).translate(0, (y0 + y1) / 2, 0), m, T(x, 0, z, yaw));
+      put(-10.12, 18.4, .42, 0, .95, .36, c.wall); put(-10.12, 18.4, .5, .95, 1, .44, c.oak); put(-10.16, 18.44, .2, 1, 1.12, .14, c.dark); block(1, -10.36, -9.88, 18.16, 18.64);
+      cyl(-10.42, 0, 2.4, 18.62, .035, .035, c.steel, 10); put(-10.4, 18.05, 1.5, 2.4, 2.46, 1.15, c.accent); put(-10.4, 18.05, .5, 2.37, 2.4, .2, c.lamp);
+      // Kursi tinggi bersandaran, supaya petugas duduk sejajar jendela mobil
+      cyl(-10.6, 0, .58, 17.95, .035, .035, c.steel, 10); cyl(-10.6, 0, .04, 17.95, .22, .22, c.dark, 18); cyl(-10.6, .2, .23, 17.95, .17, .17, c.steel, 18); put(-10.6, 17.95, .42, .58, .64, .42, c.fabric2); put(-10.73, 18.11, .4, .72, 1.12, .05, c.fabric2); put(-10.73, 18.11, .05, .58, .74, .04, c.steel); block(1, -10.8, -10.4, 17.75, 18.15);
+      crowd.push({ x: -10.6, z: 17.95, yaw: 2.42, y: .16, phase: '' });
+      hang('Bayar tunai', -10.5, 2.27, 17.15, .18, -2.28);
     }
     // Taman kecil & resapan di ujung parkiran
     for (let i = 0; i < 4; i++) { const x = 3.2 + i * 2.9, b = -56.3 + i * .3; box(x, x + 2.3, 0, .3, b, -54.2, road.kerb); box(x + .08, x + 2.22, .3, .32, b + .08, -54.28, mat.soil); block(1, x, x + 2.3, b, -54.2); for (let a = x + .25; a < x + 2.2; a += .42) for (let z = -54.5; z > b + .2; z -= .45) { add(new THREE.IcosahedronGeometry(.17, 0), (a * 9 + z * 5 | 0) % 2 ? mat.leaf : c.hedge, T(a, .42, z)); if (rnd() < .45) add(new THREE.IcosahedronGeometry(.07, 0), c.books[[0, 2, 4][i % 3]], T(a, .6, z)); } }
@@ -836,9 +837,8 @@ during('site', '0', () => {
       [2, 2.44, 23.6, 25.4], [-2.9, -2.7, 24.7, 24.9]]) blockers[1].push(b);
     // Benteng keliling: sisi gang (tanpa pintu), belakang, dan sisi sawah
     rampart([[12.05, 27.72], [12.05, 11.75]]); rampart(YARD.slice(1, 10)); rampart([[-18.2, PARK.z1], YARD[15]]); // sisa benteng ada di expansion.js karena berbeda antara tahap akademi dan STT; di samping gedung tidak ada benteng: dinding gedung langsung ke gang
-    // Pagar besi depan: hanya terbuka di gerbang masuk, pintu pejalan kaki, dan gerbang keluar
+    // Pagar besi depan: terputus di gerbang dan pintu pejalan kaki; daun gerbangnya digambar di life.js
     for (const [a, q] of [[-4.35, -1.55], [1.55, 8.4]]) ironFence(a, q, 27.72);
-    ironGate(-12.75, -8.95, 27.48); ironGate(4.4, 8.2, 27.48); // gerbang geser dalam posisi terbuka
     for (const x of [-1.55, 1.55]) { box(x - .2, x + .2, 0, 2, 27.52, 27.92, c.wall); box(x - .28, x + .28, 2, 2.1, 27.44, 28, c.accent); }
     // Kafe outdoor: rata dengan halaman, dibatasi pot tanaman memanjang; bukaannya di kiri, menghadap tempat turun dari mobil
     {
@@ -884,7 +884,7 @@ during('site', '0', () => {
       { const { ratio, m } = plate('Turun penumpang'), b = new THREE.Mesh(new THREE.BoxGeometry(.24 * ratio, .24, .04), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(6.3, 1.75, 17.14); signs.push(['sited', b]); for (const o of [-.45, .45]) cyl(6.3 + o, .5, 1.65, 17.12, .025, .025, c.steel, 8); }
     }
     // Pos satpam di antara gerbang mobil dan pintu pejalan kaki
-    { const [a, b, p, q] = [-4, -2.15, 25.45, 27.2]; block(1, a, b, p, q); box(a, b, 0, .1, p, q, c.tile); for (const [x0, x1, z0, z1] of [[a, a + .08, p, q], [b - .08, b, p + .8, q], [a, b, p, p + .08], [a, b, q - .08, q]]) { box(x0, x1, .1, 1.05, z0, z1, c.wall); box(x0 + .02, x1 - .02, 1.05, 2.3, z0 + .02, z1 - .02, c.pane); }
+    { const [a, b, p, q] = [-4, -2.15, 25.35, 27.08]; block(1, a, b, p, q); box(a, b, 0, .1, p, q, c.tile); for (const [x0, x1, z0, z1] of [[a, a + .08, p, q], [b - .08, b, p + .8, q], [a, b, p, p + .08], [a, b, q - .08, q]]) { box(x0, x1, .1, 1.05, z0, z1, c.wall); box(x0 + .02, x1 - .02, 1.05, 2.3, z0 + .02, z1 - .02, c.pane); }
       for (const x of [a + .05, b - .05]) for (const z of [p + .05, q - .05]) box(x - .05, x + .05, .1, 2.35, z - .05, z + .05, c.frame); box(a - .3, b + .3, 2.35, 2.5, p - .3, q + .3, c.accent); box(a + .1, a + .6, .8, .85, p + .15, q - .15, c.oak); box(a + .6, a + .65, .85, 1.15, p + .5, p + .95, c.dark);
       box(-3.05, -2.62, .5, .56, 26.1, 26.52, c.fabric2); cyl(-2.83, .1, .5, 26.31, .04, .16, c.dark, 10); seats.push([1, -2.83, 26.31, 1, .1, false, true]); box(-3.4, -2.8, 2.3, 2.34, 26.1, 26.5, c.lamp); }
     // Taman
@@ -894,21 +894,20 @@ during('site', '0', () => {
     // Cabang jalan setapak ke tangga luar, dengan penyeberangan di jalur mobil masuk
     box(-4.5, -1.2, 0, .05, 22.65, 24.15, c.path); box(-9.2, -8.3, 0, .034, 22.65, 24.15, c.path);
     for (let x = -8.1; x < -4.5; x += .5) box(x - .14, x + .14, .04, .06, 22.65, 24.15, road.line);
-    { // papan petunjuk di samping kaki tangga
-      const { ratio, m } = plate('Ruang kelas, lantai 2'), r = .55, b = new THREE.Mesh(new THREE.BoxGeometry(.32 * ratio, .32, .04), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(-13.3, 1.75, 23.1); b.rotation.y = r; signs.push(['sited', b]);
-      for (const s of [-.6, .6]) { const x = -13.3 + s * Math.cos(r), z = 23.1 - s * Math.sin(r) - .05; cyl(x, 0, 1.65, z, .03, .03, c.steel, 8); block(1, x - .06, x + .06, z - .06, z + .06); }
+    { // papan petunjuk kaki tangga, di luar sapuan bus
+      const px = -11.7, pz = 25.9;
+      const { ratio, m } = plate('Ruang kelas, lantai 2'), r = .55, b = new THREE.Mesh(new THREE.BoxGeometry(.32 * ratio, .32, .04), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(px, 1.75, pz); b.rotation.y = r; signs.push(['sited', b]);
+      for (const s of [-.6, .6]) { const x = px + s * Math.cos(r), z = pz - s * Math.sin(r) - .05; cyl(x, 0, 1.65, z, .03, .03, c.steel, 8); block(1, x - .06, x + .06, z - .06, z + .06); }
     }
-    for (const [x0, x1, z0, z1] of LAWNS) during('site', x0 === -18 ? '0' : 'd', () => { box(x0 - .12, x1 + .12, 0, .14, z0 - .12, z1 + .12, road.kerb); box(x0, x1, .1, .17, z0, z1, c.lawn); });
-    box(1.4, 8.1, .1, .7, 26.85, 27.3, c.hedge); during('site', '0', () => box(-18, -13, .1, .7, 26.85, 27.3, c.hedge));
-    tree(5.6, 24.6, 2.6, 1.4, mat.leaf); during('site', '0', () => { tree(-15.8, 24.8, 2.6, 1.5, mat.leaf); for (const z of [6, -4, -14, -24]) lampPost(-18, z); }); tree(11.2, 18.1, 2.2, 1, mat.leaf);
+    for (const [x0, x1, z0, z1] of LAWNS) during('site', 'd', () => { box(x0 - .12, x1 + .12, 0, .14, z0 - .12, z1 + .12, road.kerb); box(x0, x1, .1, .17, z0, z1, c.lawn); });
+    box(1.4, 8.1, .1, .7, 26.5, 26.95, c.hedge);
+    tree(5.6, 24.6, 2.6, 1.4, mat.leaf); during('site', '0', () => { for (const z of [6, -4, -14, -24]) lampPost(-18, z); }); tree(11.2, 18.1, 2.2, 1, mat.leaf);
     for (const [x0, x1, z] of [[1.7, 7.8, 22.1], [-3.8, -1.7, 22.1], [10.7, 11.6, 18.3], [-6.75, -6.05, 15.25]]) for (let i = 0; i < (x1 - x0) * 5; i++) add(new THREE.IcosahedronGeometry(.1 + rnd() * .06, 0), c.books[[0, 2, 4][i % 3]], T(x0 + rnd() * (x1 - x0), .3, z + (rnd() - .5) * .5));
     box(2, 2.44, .56, .62, 23.6, 25.4, c.oak); for (const z of [23.8, 25.2]) box(2.02, 2.42, .15, .56, z - .04, z + .04, c.dark);
     for (const [x, z] of [[-1.65, 22.4], [1.65, 22.4], [-1.65, 26.6], [1.65, 26.6], [-6, -27.5], [3.45, -28.3], [18.2, -34], [17.6, -45.4]]) lampPost(x, z);
     for (const x of [-8.75, -4.35, 8.4, 12.4]) { box(x - .27, x + .27, 0, 2.3, 27.45, 27.99, c.wall); box(x - .36, x + .36, 2.3, 2.42, 27.36, 28.08, c.accent); add(new THREE.SphereGeometry(.17, 14, 10), c.lamp, T(x, 2.58, 27.72)); } // pilar gerbang
     cyl(-2.8, .1, 8.2, 24.8, .06, .035, c.steel, 10); box(-2.76, -1.1, 7.55, 8.05, 24.79, 24.81, c.flagRed); box(-2.76, -1.1, 7.05, 7.55, 24.79, 24.81, c.flagWhite);
   });
-  const LEFT = LAWNS.splice(3, 1)[0]; // taman kiri hanya ada sebelum gerbang parkir baru
-  raw(() => blades('0', 2700, () => [LEFT[0] + .1 + rnd() * (LEFT[1] - LEFT[0] - .2), LEFT[2] + .1 + rnd() * (LEFT[3] - LEFT[2] - .2)], '#6fae3f', .36));
   const lawnArea = LAWNS.map(([a, b, p, q]) => (b - a) * (q - p)), lawnSum = lawnArea.reduce((a, b) => a + b);
   raw(() => blades('d', 6300, () => { let k = rnd() * lawnSum, i = 0; while (k > lawnArea[i] && i < LAWNS.length - 1) k -= lawnArea[i++]; const [a, b, p, q] = LAWNS[i]; return [a + .1 + rnd() * (b - a - .2), p + .1 + rnd() * (q - p - .2)]; }, '#6fae3f', .36));
   // Lampu di tiap anak tangga luar
@@ -1042,5 +1041,5 @@ during('site', '0', () => {
   const secret = capture(() => { shelf(1, SECRET.x, SECRET.z0 + .02, SECRET.z1 - .02, -1, false); });
   for (const x of [-1.6, 9]) { const l = new THREE.PointLight('#ffc87a', 0, 9, 1.6); l.position.set(x, 1.95, -19.9); l.userData = { floor: 0, court: true }; lights.push(l); } // cahaya hangat tenda angkringan, hanya saat buka malam
   for (const x of [-30, -14]) { const l = new THREE.PointLight('#fff1d8', 0, 34, 1.3); l.position.set(x, 8, -50); l.userData = { floor: 0, dome: true }; lights.push(l); }
-  return { secret, seats, crowd, freeSlots, make: { drone: () => capture(() => bots.drone(0, 0, 0, 0)), rover: () => capture(() => bots.rover(0, 0, 0, 0)), car: i => capture(() => car(0, 0, 0, paints[i % 5])), motor: i => capture(() => motor(0, 0, 0, paints[(i * 2) % 5])), arm: side => capture(() => { for (let k = 0; k < 6; k++) { const a = side * (.12 + k * .38), b = side * (.5 + k * .38); box(-.03, .03, -.045, .045, Math.min(a, b), Math.max(a, b), k % 2 ? c.flagWhite : c.flagRed); } }) }, signs, lights, lamp: c.lamp, pane: c.pane };
+  return { secret, seats, crowd, freeSlots, make: { drone: () => capture(() => bots.drone(0, 0, 0, 0)), rover: () => capture(() => bots.rover(0, 0, 0, 0)), car: i => capture(() => car(0, 0, 0, paints[i % 5])), motor: i => capture(() => motor(0, 0, 0, paints[(i * 2) % 5])), leaf: w => capture(() => ironGate(0, w, 0)), arm: (side, long) => capture(() => { const n = Math.round(long / .38), w = (long - .12) / n; for (let k = 0; k < n; k++) { const a = side * (.12 + k * w), b = side * (.12 + (k + 1) * w); box(-.03, .03, -.045, .045, Math.min(a, b), Math.max(a, b), k % 2 ? c.flagWhite : c.flagRed); } }) }, signs, lights, lamp: c.lamp, pane: c.pane };
 }
