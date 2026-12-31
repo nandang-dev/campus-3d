@@ -2,7 +2,8 @@
 // Benda bergerak memakai bayangan bulat sederhana; peta bayangan utama tetap statis supaya ringan.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BARRIER } from './campus.js';
+import { blockers } from './campus.js';
+import { BAY_BUS, GATES, GATE_Z, MAKS, ROMBONGAN, TOUR, susun, tourParts, tourPath } from './bus.js';
 import { track, flightPath } from './expansion.js';
 import { GATE, MOVING } from './parking.js';
 
@@ -13,7 +14,7 @@ const pick = a => a[Math.floor(rnd() * a.length)];
 /* ---------- Jalur pejalan kaki: titik [x, z] dan sambungannya ---------- */
 const GROUND = {
   pts: {
-    rL: [-60, 28.45], g0: [0, 28.45], rR: [60, 28.45], g1: [0, 25.5], gs: [0, 23.4], s1: [-4, 23.4], s2: [-8.8, 23.4], foot: [-9.93, 21.85], gm: [0, 22.95], g2: [0, 21.4], z: [0, 17.4], t: [0, 14.8], d: [0, 12.4], q2: [0, 8.95], q1: [0, 8.3], sv2: [-1.2, 8.95], sv1: [-1.2, 8.3], l1: [0, 7], c1: [0, 1], c2: [0, -5], ar: [0, -10.6],
+    rL: [-60, 28.66], g0: [0, 28.66], rR: [60, 28.66], g1: [0, 25.5], gs: [0, 23.4], s1: [-4, 23.4], s2: [-8.8, 23.4], foot: [-9.93, 21.85], gm: [0, 22.95], g2: [0, 21.4], z: [0, 17.4], t: [0, 14.8], d: [0, 12.4], q2: [0, 8.95], q1: [0, 8.3], sv2: [-1.2, 8.95], sv1: [-1.2, 8.3], l1: [0, 7], c1: [0, 1], c2: [0, -5], ar: [0, -10.6],
     lib: [-4.7, 7], caf: [4.4, 7], lq: [-4.7, 4.6], lr: [-3.3, 2.5], lay: [-3.3, 1], fz: [-3.3, -1.75], fa: [-3.4, -4.2], fb: [-2.5, -6.6], fo: [-7, -1.72], aul: [2.4, 1], a1: [3.4, 22.95], a2: [7.2, 23.2], a3: [7, 26.1],
     gR: [2.4, -10.7], p0: [2.4, -13.6], pA: [5.6, -13.6], pB: [5.6, -16.6], pE: [5.6, -19.12], fA: [3.4, -19.12], fB: [1.7, -19.12], fF: [-.7, -19.12], fI: [-3.3, -19.12], fC: [7.3, -19.12], fD: [9.3, -19.12], fE: [11.2, -19.12],
     pX: [5.6, -22.1], pD: [5.6, -28.1], pY: [8.2, -28.3], k0: [8.5, -29.6], k1: [8.65, -37], k2: [8.6, -40], gL: [-5, -10.6], w1: [-6, -13.2], w2: [-6.2, -14.5], mus: [-8, -14.5],
@@ -37,18 +38,20 @@ for (const g of [GROUND, UPPER, SECOND, FOURTH]) {
   for (const k of Object.keys(g.pts)) if (!g.links[k].length) { delete g.pts[k]; delete g.links[k]; } // titik tanpa sambungan tidak boleh jadi tempat muncul orang
 }
 function route(g, from, to) {
-  const prev = { [from]: null }, q = [from];
-  while (q.length && !(to in prev)) { const k = q.shift(); for (const n of g.links[k]) if (!(n in prev)) { prev[n] = k; q.push(n); } }
+  const prev = { [from]: null }, q = [from], cut = g === GROUND && g.shut; // pintu pejalan kaki tertutup: g0 dan g1 terputus
+  while (q.length && !(to in prev)) { const k = q.shift(); for (const n of g.links[k]) if (!(n in prev) && !(cut && (k === 'g0' ? n === 'g1' : k === 'g1' && n === 'g0'))) { prev[n] = k; q.push(n); } }
   if (!(to in prev)) return []; // tidak tersambung: jangan berputar tanpa henti
   const out = []; for (let k = to; k !== from; k = prev[k]) out.unshift(k); return out;
 }
 
 /* ---------- Jalur kendaraan (lajur kiri, seperti di Indonesia) ---------- */
-const ROAD_IN = [[-95, 30.2], [-40, 30.2], [-14, 30.2], [-8.6, 29.4], [-6.6, 26.6], [-6.5, 23.5], [-7, 19.6], [-9.5, 15.75], [-12.6, 13.9], [-14.9, 10.7], [-16.5, 5], [-16.6, -4], [-16.6, -18], [-15.4, -24], [-10.6, -26.3], [-9, -26.35], [-4.5, -26.35], [0, -26.2], [7, -26.4], [10.8, -29.6]];
-const ROAD_OUT = [[11.4, -29.8], [10.6, -25], [5, -23.7], [-3, -23.52], [-9, -23.5], [-12.7, -22.4], [-14, -17], [-14, -4], [-14, 6], [-13.6, 11.3], [-12.2, 13.9], [-9.5, 15.75], [-6.2, 18.3], [-2, 19.3], [5.5, 19.4], [9.3, 21], [9.95, 24.5], [10.1, 27], [12.2, 29.7], [17, 30.2], [50, 30.2], [95, 30.2]];
-// Setelah parkir diperluas: masuk lewat gerbang di kiri tangga luar, kolong tangga hanya untuk keluar
-const ROAD_OUT_NEW = [...ROAD_OUT.slice(0, 8), [-14.1, 4], [-14.13, 9], [-14.12, 12], [-12.9, 14.2], ...ROAD_OUT.slice(11)];
-const ROAD_IN_NEW = [[-95, 30.2], [-40, 30.2], [-26, 30.2], [-19.8, 29.5], [-17, 26.6], [-16.4, 22], [-16.7, 14], [-17, 8.6], [-15.9, 4], [-14.8, .5], [-14.5, -4], [-14.5, -18], [-13.4, -23.8], ...ROAD_IN.slice(14)];
+const SIDE = [[-16.65, 3], [-16.6, -4], [-16.6, -18], [-15.4, -24], [-10.6, -26.3], [-9, -26.35], [-4.5, -26.35], [0, -26.2], [7, -26.4], [10.8, -29.6]];
+/** Dari jalan raya sampai jalur samping: lewat gerbang kiri (sehari-hari), atau gerbang tengah dan kolong tangga (acara, saat jalur kiri dipakai bus ketiga). */
+const LEFT = [[-95, 30.2], [-40, 30.2], [-22, 30.2], [-17.9, 29.75], [-15.3, 27.4], [-14.95, 24.6], [-15.5, 21.6], [-15.62, 18.5], [-15.8, 14.5], [-16.1, 10.8], [-16.6, 7.8]];
+const MIDDLE = [[-95, 30.2], [-40, 30.2], [-14, 30.2], [-8.6, 29.4], [-6.6, 26.6], [-6.4, 23.5], [-6.7, 19.6], [-9.3, 15.5], [-12.5, 13.6], [-14.8, 11.4], [-15.9, 9.4], [-16.45, 7.2]];
+const ROAD_OUT = [[11.4, -29.8], [10.6, -25], [5, -23.7], [-3, -23.52], [-9, -23.5], [-12.7, -22.4], [-14, -17], [-14, -4], [-14.1, 3], [-14, 6], [-13.97, 9.4], [-13.6, 11.75], [-12.05, 13.95], [-10.2, 15.85], [-8.2, 17.35], [-5.8, 18.75], [-2, 19.3], [5.5, 19.4], [8.9, 20.9], [9.75, 23.6], [10.2, 26.6], [12.4, 29.6], [17, 30.2], [50, 30.2], [95, 30.2]];
+/** Ada bus di jalur samping: semua kendaraan lewat di sisi gedung. */
+const aside = pts => pts.map(([x, z]) => x < -15 && z < -22.5 ? [-12.9, z] : x < -13.3 && z < 5.5 && z > -22.5 ? [z > .5 && x > -16 ? x : z > 2 ? -14.4 : -13.75, z] : [x, z]);
 const curve = pts => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'); c.arcLengthDivisions = pts.length * 40; c.len = c.getLength(); return c; };
 
 export function createLife({ scene, make, seats, crowd = [], slots, ground, flight, zoneOf = () => null }) {
@@ -135,8 +138,9 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
   let courtOpen = true; // food court tutup: tidak ada yang duduk atau menuju ke sana
   /** Apakah langkah berikutnya memotong jalur kendaraan yang sedang mendekat? Yang sudah di jalur terus berjalan (kendaraan yang mengalah). */
   function crossing(x, z, ux, uz) {
+    if (moving() && Math.abs(x - bus.x) < 14 && Math.abs(z - bus.z) < 14 && !swept(x, z, .4) && swept(x + ux * .7, z + uz * .7, .5)) return true;
     for (const v of vehicles) {
-      if (!v.on || v.v < .15) continue;
+      if (!v.on || v.v < .15 || v.kind === 'bus') continue;
       const m = v.back ? -1 : 1, hx = v.hx * m, hz = v.hz * m, edge = v.wide + .5, side = (a, b) => Math.abs((a - v.x) * hz - (b - v.z) * hx), ahead = (x - v.x) * hx + (z - v.z) * hz;
       if (ahead > -v.long - .6 && ahead < v.long + 1 + v.v * 2 && side(x, z) >= edge && side(x + ux * .7, z + uz * .7) < edge) return true;
       if (v.leg !== undefined && Math.abs(x - v.x) < 14 && Math.abs(z - v.z) < 14 && (v.state === 'in' || v.state === 'out')) { // kendaraan yang sedang menikung: periksa lintasannya, bukan arah hidungnya
@@ -167,7 +171,7 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
     if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0 && spots.get(p.spot) === p) spots.delete(p.spot); }
     else {
       if (!p.path.length) { // tujuan baru; titik istirahat dipakai satu orang
-        const to = takeStairs(p) ? p.g.portal : pick(p.g.rest.filter(k => k !== p.at && !sealed.has(p.f + k) && (courtOpen || !/^f[A-I]$/.test(k)) && !spots.has(p.f + k) && !people.some(o => o !== p && o.f === p.f && o.goal === k && o.path?.length))) ?? p.at; if (to === p.at || spots.has(p.f + to)) { p.wait = .4; } else { p.path = route(p.g, p.at, to); p.goal = to; }
+        const to = takeStairs(p) ? p.g.portal : pick(p.g.rest.filter(k => k !== p.at && !sealed.has(p.f + k) && (courtOpen || !/^f[A-I]$/.test(k)) && !spots.has(p.f + k) && !people.some(o => o !== p && o.f === p.f && o.goal === k && o.path?.length))) ?? p.at; if (to === p.at || spots.has(p.f + to)) { p.wait = .4; } else { p.path = route(p.g, p.at, to); p.goal = to; if (!p.path.length) p.wait = .5; }
       }
       if (p.path.length) {
         const [ax, az] = p.g.pts[p.at], [bx, bz] = p.g.pts[p.path[0]], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
@@ -191,7 +195,7 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
   }
   const riderParts = [[new THREE.CylinderGeometry(.17, .15, .55, 9).rotateZ(-.18).translate(-.28, 1.1, 0), 0], [new THREE.SphereGeometry(.15, 12, 10).translate(-.2, 1.52, 0), 1], ...[-1, 1].flatMap(s => [[new THREE.BoxGeometry(.5, .13, .13).rotateZ(-.12).translate(-.1, .78, s * .15), 2], [new THREE.BoxGeometry(.12, .45, .12).translate(.12, .52, s * .16), 2], [new THREE.BoxGeometry(.52, .08, .08).rotateZ(-.45).translate(.05, 1.17, s * .22), 0]])];
   function vehicle(kind, parent) {
-    const g = build(make[kind](vehicles.length)), long = kind === 'car' ? 2.2 : .95, v = { id: vehicles.length, kind, g, long, wide: kind === 'car' ? .92 : .35, v: 0, x: 0, z: 200, hx: 1, hz: 0, on: false };
+    const g = kind === 'bus' ? new THREE.Group() : build(make[kind](vehicles.length)), long = kind === 'bus' ? 1 : kind === 'car' ? 2.2 : .95, v = { id: vehicles.length, kind, g, long, wide: kind === 'bus' ? 1 : kind === 'car' ? .92 : .35, v: 0, x: 0, z: 200, hx: 1, hz: 0, on: false };
     if (kind === 'motor') { const ms = [pick(SHIRT), pick(['#f2f2f0', '#b3261e', '#22262a', '#2d4f73']), pick(PANTS)].map(color => new THREE.MeshStandardMaterial({ color, roughness: .7 })); v.rider = build(riderParts.map(([a, m]) => [a.clone(), ms[m]])); g.add(v.rider); }
     const b = new THREE.Mesh(blobGeo, blobMat); b.scale.set(long * 1.12, 1, v.wide * 1.35); b.position.y = .062; g.add(b);
     g.visible = false; parent.add(g); vehicles.push(v); return v;
@@ -201,14 +205,14 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
   through.forEach((v, i) => { v.x = -90 + i * 20 + rnd() * 6; });
   // Kendaraan kampus: masing-masing punya petak kosong sendiri
   const fleet = [];
-  /** Lintasan masuk dan keluar beserta jarak ke palang; layout 0 = palang belakang, 1 = palang depan. */
-  function trips(road, inn, back, out, layout, tail = ROAD_OUT) {
+  /** Lintasan masuk dan keluar beserta jarak ke palang. */
+  function trips(road, inn, back, out, tail) {
     const t = { in: [{ c: curve([...road, ...inn]) }], out: [{ c: curve(back), reverse: true }, { c: curve([...out, ...tail]) }] };
-    for (const st of ['in', 'out']) { const e = t[st].at(-1); for (let s = 0; s < e.c.len; s += .1) { const p = e.c.getPointAt(s / e.c.len); if (layout ? p.x < -12.5 && p.x > -18 && p.z < 14 && (st === 'in' ? p.z <= GATE.z : p.z >= GATE.z) : p.z < -22.8 && p.z > -27 && (st === 'in' ? p.x >= BARRIER.in : p.x <= BARRIER.out)) { e.gate = s; break; } } }
+    for (const st of ['in', 'out']) { const e = t[st].at(-1); for (let s = 0; s < e.c.len; s += .1) { const p = e.c.getPointAt(s / e.c.len); if (st === 'in' ? p.x < -14 && p.z <= GATE.in.z && p.z > 8 : p.x > -8.2 && p.x < 0 && p.z > 14) { e.gate = s; break; } } }
     return t;
   }
   function resident(kind, inn, back, out, parkedFirst) {
-    const v = Object.assign(vehicle(kind, campusRoot), { sets: [trips(ROAD_IN, inn, back, out, 0), trips(ROAD_IN_NEW, inn, back, out, 1, ROAD_OUT_NEW)], first: parkedFirst, min: 0, state: parkedFirst ? 'parked' : 'away', timer: (parkedFirst ? 14 : 1) + rnd() * 26 });
+    const v = Object.assign(vehicle(kind, campusRoot), { sets: [LEFT, LEFT, MIDDLE].map((road, i) => { const f = i ? aside : q => q; return trips(f([...road, ...SIDE]), inn, back, out, f(ROAD_OUT)); }), first: parkedFirst, min: 0, state: parkedFirst ? 'parked' : 'away', timer: (parkedFirst ? 14 : 1) + rnd() * 26 });
     v.trips = v.sets[0];
     v.guest = kind === 'car' && fleet.length % 2 === 1; fleet.push(v); if (parkedFirst) park(v); }
   function park(v) { { const c = v.trips.in[0].c; place(v, c.getPointAt(1), c.getTangentAt(1), false); v.on = true; if (v.rider) v.rider.visible = false; }
@@ -220,26 +224,30 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
   // Penghuni lahan parkir baru, hanya aktif mulai tahapnya
   for (const [min, lane, x, z] of MOVING) {
     const v = Object.assign(vehicle('car', campusRoot), { min, first: fleet.length % 2 === 0, state: 'off', timer: 4 + rnd() * 30, guest: fleet.length % 2 === 1 }), s = Math.sign(x - lane), far = min > 1;
-    const enter = [...ROAD_IN_NEW.slice(0, 8), [-17.7, 5], [-20.6, 4.1], ...(far ? [[-24, 4.4], [-34, 4.4], [-36.9, 3]] : [[-22.9, 2.6]]), [lane - s * .2, z + 3], [lane + s * .8, z + .5], [x - s * 1.2, z], [x, z]];
+    const rest = [...(far ? [[-21.5, 1.85], [-24.5, 2.6], [-28, 4.1], [-34, 4.4], [-36.9, 3]] : [[-23, .9]]), [lane - s * .2, z + 3], [lane + s * .8, z + .5], [x - s * 1.2, z], [x, z]], enter = [[-16.78, 6.8], [-17.35, 3.4], [-19.3, 1.75], ...rest];
     // Mundur ke arah belakang, lalu maju keluar lewat bukaan depan yang sama dengan waktu masuk
-    const out = lane + 1, leave = [[lane + .1, z - 4.2], [out, z - .5], [out, Math.min(z + 4, -1.5)], ...(far ? [[out, .4], [-36.8, 2.2], [-35.2, 3.8], [-31, 4], [-23, 3.5]] : [[-22.2, 1.4]]), [-19.6, 2.8], [-16.8, 2.8], [-14.8, 4.1], [-14.15, 6.3]];
-    v.sets = [null, trips(enter, [], [[x, z], [x - s * 2.4, z], [lane - s * .1, z - 1.7], [lane + .1, z - 4.2]], leave, 1, ROAD_OUT_NEW.slice(9))]; v.trips = v.sets[1]; fleet.push(v);
+    const out = lane + 1, leave = [[lane + .1, z - 4.2], [out, z - .5], [out, Math.min(z + 4, -1.5)], ...(far ? [[out, .4], [-36.8, 2.2], [-35.2, 3.8], [-31, 3.8], [-24, 2.3]] : [[-21.9, .45]]), [-19.7, 1.5], [-17.1, 2.1], [-15.27, 3.4], [-14.37, 5.37]];
+    const back = [[x, z], [x - s * 2.4, z], [lane - s * .1, z - 1.7], [lane + .1, z - 4.2]];
+    const tail = ROAD_OUT.slice(ROAD_OUT.findIndex(q => q[1] === 9.4)); v.sets = [LEFT, LEFT, MIDDLE].map(road => trips([...road, ...enter], [], back, leave, tail)); v.trips = v.sets[0]; fleet.push(v);
+  }
+  { // Pengantar: masuk gerbang tengah, berhenti di depan tangga, keluar gerbang kanan; tidak lewat palang
+    const stop = [-4.3, 19.3], v = Object.assign(vehicle('car', campusRoot), { min: 0, drop: true, first: false, state: 'away', timer: 9 }), t = { in: [{ c: curve([...MIDDLE.slice(0, 5), [-6.4, 23.4], [-6.25, 21], [-5.6, 19.65], stop]) }], out: [{ c: curve([stop, [-2, 19.3], ...ROAD_OUT.slice(ROAD_OUT.findIndex(q => q[0] === 5.5))]) }] };
+    v.sets = [t, t, t]; v.trips = t; fleet.push(v);
   }
   /** Ganti tahap parkir: kendaraan yang sedang jalan dikembalikan ke petaknya atau ke luar kampus. */
   function setStage(n) {
     stage = n; for (const v of fleet) {
-      v.trips = v.sets[n ? 1 : 0] ?? v.trips; v.v = 0; v.back = false; v.paid = false;
-      if (n < v.min) { v.state = 'off'; v.on = false; v.x = 0; v.z = 200; continue; }
-      if (v.state === 'in' || v.state === 'out' || v.state === 'off') { v.state = v.first ? 'parked' : 'away'; v.timer = 3 + rnd() * 24; v.on = false; v.x = 0; v.z = 200; }
+      v.trips = v.sets[tour?.depan ? 2 : tour ? 1 : 0]; v.v = 0; v.back = false; v.paid = false;
+      if (n < v.min || (v.drop && tour?.depan)) { v.state = 'off'; v.on = false; v.x = 0; v.z = 200; continue; }
+      if (v.drop || v.state === 'in' || v.state === 'out' || v.state === 'off') { v.state = v.first ? 'parked' : 'away'; v.timer = 3 + rnd() * 24; v.on = false; v.x = 0; v.z = 200; }
       if (v.state === 'parked') park(v);
     }
-    for (const k in arms) { const m = arms[k], f = n > 0; m.a = 0; m.g.rotation.set(0, f ? Math.PI / 2 : 0, 0, 'YXZ'); m.g.position.set(f ? GATE.x : BARRIER[k], 1.02, f ? GATE.z : BARRIER.z); }
   }
   let stage = 0;
   // Palang parkir: turun menutup jalur, naik setelah kartu di-tap atau tamu selesai di mesin
-  const arms = Object.fromEntries([['in', -1], ['out', 1]].map(([k, side]) => { const g = build(make.arm(side)); g.position.set(BARRIER[k], 1.02, BARRIER.z); campusRoot.add(g); return [k, { g, side, a: 0 }]; }));
+  const arms = Object.fromEntries(['in', 'out'].map(k => { const { x, z, yaw, long } = GATE[k], g = build(make.arm(1, long)); g.position.set(x, 1.02, z); g.rotation.set(0, yaw, 0, 'YXZ'); campusRoot.add(g); return [k, { g, side: 1, a: 0 }]; }));
   function moveArms(dt) {
-    for (const k in arms) { const m = arms[k], open = fleet.some(v => v.state === k && v.paid && v.trips[k][v.leg]?.gate && v.s < v.trips[k][v.leg].gate + v.long + .4); m.a = Math.max(0, Math.min(1, m.a + (open ? dt : -dt) / .9)); m.g.rotation.x = -m.side * m.a * 1.42; }
+    for (const k in arms) { const m = arms[k], open = tour?.depan || (k === 'in' && moving()) || fleet.some(v => v.state === k && v.paid && v.trips[v.state][v.leg]?.gate && v.s < v.trips[v.state][v.leg].gate + v.long + .4); m.a = Math.max(0, Math.min(1, m.a + (open ? dt : -dt) / .9)); m.g.rotation.x = -m.side * m.a * 1.42; }
   }
   /** Kecepatan maksimum di dekat palang: berhenti, tap, tunggu palang naik. */
   function atGate(v, gate, dt) {
@@ -248,28 +256,111 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
     return arms[v.state].a > .9 || stop < -v.long ? 99 : 0;
   }
 
+  /* Kendaraan tour: datang di lajur dekat, berhenti lewat gerbang, mundur masuk, parkir, lalu maju keluar. */
+  let tour = null; // hasil susun(): tempat tiap kendaraan, dan apakah jalur gerbang kiri terpakai
+  const HOLD = { 1: -25, [-1]: 9 }, buses = Array.from({ length: MAKS }, () => {
+    const v = Object.assign(vehicle('bus', campusRoot), { state: 'away', i: 0, spot: [999, 999, 999, 999], models: {} });
+    for (const [k, spec] of Object.entries(TOUR)) { const g = build(tourParts(spec)); v.g.add(g); v.models[k] = g; }
+    blockers[1].push(v.spot); return v;
+  });
+  // Rombongan bergerak sebagai konvoi: datang bersama, masuk dari yang terdalam, pulang bersama dari yang terdepan
+  let coming = true, rest = 0; // rest = sisa waktu sebelum rombongan datang atau pulang
+  const convoy = () => tour ? buses.slice(0, tour.slots.length) : [], nose = b => b.z + b.long;
+  const moving = () => convoy().some(b => ['come', 'back', 'leave'].includes(b.state)), waiting = () => !!tour && rest <= 15 && !moving();
+  /** Lalu lintas ditahan: lajur dekat sejak bus melewati garisnya, lajur jauh saat bus siap berbelok; saat pulang ditahan sampai seluruh rombongan keluar. */
+  const holds = lane => { const c = convoy(), gone = c.some(b => b.state === 'go'); return c.some(b => (b.state === 'back' && nose(b) > 27) || (b.state === 'leave' && (gone || nose(b) > 18)) || (b.state === 'come' && (lane > 0 ? b.x - b.long > -24.5 : b.x > -18))); };
+  // Tiga gerbang geser dan pintu pejalan kaki, rel di dalam pagar: terbuka selama menerima parkir, tertutup bersama saat kampus tutup
+  let shut = false; const gate = { open: 1 }, leaves = GATES.flatMap(({ w, from, to }) => from.map((x, i) => { const g = build(make.leaf(w)); g.position.set(x, 0, GATE_Z - i * .09); campusRoot.add(g); return { g, x, to }; }));
+  function slideGate(dt) {
+    gate.open = Math.max(0, Math.min(1, gate.open + (shut ? -dt : dt) / 6)); const e = gate.open * gate.open * (3 - 2 * gate.open);
+    for (const { g, x, to } of leaves) g.position.x = x + (to - x) * e;
+  }
+  /** Tutup atau buka semua gerbang; kendaraan yang sedang jalan dikembalikan ke tempatnya. */
+  function setShut(v) {
+    shut = v; GROUND.shut = v; setTour([]); if (!v) return;
+    for (const p of people) if (p.f === 1 && !p.sit && !p.stair && p.path?.length) { // yang belum sampai pintu berhenti di sisinya, yang sedang di pintu diselesaikan
+      const all = [p.at, ...p.path], i = all.findIndex((k, j) => (k === 'g0' && all[j + 1] === 'g1') || (k === 'g1' && all[j + 1] === 'g0'));
+      if (i > 0) { p.path = all.slice(1, i + 1); p.goal = all[i]; } else if (i === 0 && p.at === 'g1' && p.z < 26.4) { p.at = 'g0'; p.path = ['g1']; p.goal = 'g1'; }
+    }
+  }
+  /** Apakah titik ada di badan kendaraan b pada satu pose, dengan jarak tambahan m. */
+  const inBus = (b, p, x, z, m) => { const dx = x - p.x, dz = z - p.z; return Math.abs(dx * p.hx + dz * p.hz) < b.long + m && Math.abs(dx * p.hz - dz * p.hx) < b.wide + m; };
+  /** Apakah titik tersapu badan kendaraan b dalam 2 m ke depan. */
+  const swept = (b, x, z, m) => {
+    if (inBus(b, b, x, z, m)) return true; const dir = b.state === 'back' ? -1 : 1, { pts, step } = b.path;
+    for (let d = .5; d <= 2; d += .5) { const p = b.state === 'come' || b.state === 'go' ? { ...b, x: b.x + d } : pts[Math.max(0, Math.min(pts.length - 1, Math.round(b.i + dir * d / step)))]; if (inBus(b, p, x, z, m)) return true; }
+    return false;
+  };
+  const pose3 = (b, p) => { b.x = p.x; b.z = p.z; b.hx = p.hx; b.hz = p.hz; b.g.position.set(p.x, 0, p.z); b.g.rotation.y = Math.atan2(-p.hz, p.hx); };
+  /** list = kunci TOUR tiap kendaraan yang datang (atau nama ROMBONGAN); kosong = hari biasa. */
+  function setTour(list) {
+    if (typeof list === 'string') list = ROMBONGAN[list] ?? []; tour = list.length ? susun(list) : null; coming = true; rest = 0;
+    buses.forEach((v, i) => {
+      Object.assign(v, { on: false, state: 'away', v: 0, back: false, x: 0, z: 200 }); v.g.visible = false; v.spot.fill(999); const m = tour?.slots[i]; if (!m) return;
+      const spec = TOUR[m.kind]; v.path = tourPath(spec, m.slot); v.long = spec.length / 2; v.wide = spec.width / 2; for (const k in v.models) v.models[k].visible = k === m.kind; v.g.children[0].scale.set(v.long * 1.12, 1, v.wide * 1.35);
+    });
+    setStage(stage);
+  }
+  /** Seluruh rombongan muncul beriringan di ujung jalan, atau bersiap pulang bersama. */
+  function depart(list) {
+    if (coming) { let x = -95; list.forEach((b, i) => { if (i) x -= list[i - 1].long + b.long + 2.5; pose3(b, { x, z: BAY_BUS.lane, hx: 1, hz: 0 }); b.on = true; b.v = 8; b.state = 'come'; }); }
+    else for (const b of list) { b.state = 'leave'; b.i = 0; b.spot.fill(999); }
+  }
+  function runBus(dt, player) {
+    slideGate(dt); if (!tour || shut) return; const list = convoy();
+    if (list.every(b => b.state === (coming ? 'away' : 'parked'))) { if ((rest -= dt) > 0 || busy() || (coming && through.some(o => o.lane > 0 && o.x < -72))) return; depart(list); }
+    const order = coming ? list : [...list].reverse(); order.forEach((b, i) => { if (b.state !== 'away' && b.state !== 'parked') moveBus(b, order[i - 1], dt, player); }); // lead = kendaraan tepat di depannya dalam iringan
+    if (list.every(b => b.state === (coming ? 'parked' : 'away'))) { coming = !coming; rest = coming ? 10 : 25; }
+  }
+  function moveBus(b, lead, dt, player) {
+    const { pts, step } = b.path, end = pts.at(-1), road = b.state === 'come' || b.state === 'go', side = road ? .05 : .35; // di jalan raya pejalan di tepi jalan tidak menghalangi
+    const near = campusRoot.visible && (people.some(p => p.f === 1 && !p.sit && !p.stair && p.shown && Math.abs(p.x - b.x) < 11 && Math.abs(p.z - b.z) < 11 && (swept(b, p.x, p.z, side) || (!road && p.path.length && p.wait <= 0 && swept(b, p.x + Math.sin(p.yaw) * .7, p.z + Math.cos(p.yaw) * .7, .2)))) || (player && swept(b, player.x, player.z, side)));
+    const behind = lead && lead.on && lead.state !== 'parked' ? Math.hypot(lead.x - b.x, lead.z - b.z) - lead.long - b.long : 99; // jarak ke kendaraan di depannya, aman juga di tikungan
+    if (road) {
+      const come = b.state === 'come', queue = come && lead && !(lead.state === 'parked' || (lead.state === 'back' && nose(lead) < 26.5)); // tunggu di belakang garis sampai yang di depan masuk gerbang
+      const left = (queue ? Math.min(end.x, HOLD[1] - b.long) : end.x) - b.x, g = Math.min(lead && lead.x > b.x && lead.z > 28 ? behind : 99, ...through.filter(o => o.lane > 0 && o.x > b.x).map(o => o.x - b.x - b.long - o.long));
+      let want = Math.min(come ? Math.max(0, left) * .7 : 8, 8, Math.max(0, (g - 2) * .9)); if (near) want = 0;
+      if (come && !queue && left < .06) { pose3(b, end); b.v = 0; if (roadClear() && gate.open === 1) { b.state = 'back'; b.i = pts.length - 1; } return; }
+      ease(b, come && !queue && !near ? Math.max(.12, want) : want, dt); pose3(b, { x: come ? Math.min(end.x, b.x + b.v * dt) : b.x + b.v * dt, z: BAY_BUS.lane, hx: 1, hz: 0 }); b.g.visible = Math.abs(b.x) < 95.5;
+      if (b.x > 101) { Object.assign(b, { on: false, state: 'away', x: 0, z: 200, v: 0 }); b.g.visible = false; } return;
+    }
+    const back = b.state === 'back', left = (back ? b.i : pts.length - 1 - b.i) * step;
+    const wait = !back && nose(b) > 25.9 && nose(b) < 27 && !(roadClear() && gate.open === 1), quick = back && nose(b) < 22; // menunggu di gerbang sampai jalan kosong; di jalur lurus boleh lebih cepat
+    b.back = back; ease(b, near || wait ? 0 : Math.min(back ? quick ? 2.6 : 1.9 : 2.8, .15 + left * (back ? .7 : 2), Math.max(0, (behind - (back ? 1.5 : 1.2)) * .9)), dt);
+    b.i = Math.max(0, Math.min(pts.length - 1, b.i + (back ? -1 : 1) * b.v * dt / step));
+    const p = pts[Math.floor(b.i)], q = pts[Math.ceil(b.i)], k = b.i % 1, mix = n => p[n] + (q[n] - p[n]) * k; pose3(b, { x: mix('x'), z: mix('z'), hx: mix('hx'), hz: mix('hz') });
+    if (back && !b.i) { b.state = 'parked'; b.v = 0; b.back = false; b.spot.splice(0, 4, b.x - b.wide, b.x + b.wide, b.z - b.long, b.z + b.long); }
+    else if (!back && b.i >= pts.length - 1) b.state = 'go';
+  }
+  /** Jalan di depan gerbang sudah kosong dari mobil dan motor? */
+  const roadClear = () => !through.some(o => o.x > HOLD[1] + .3 && o.x < HOLD[-1] - .3);
+
   let phase = 'in', last = 0, batch = 0;
-  const busy = () => fleet.some(v => v.state === 'in' || v.state === 'out');
-  function direct(dt) { // kolong tangga hanya satu lajur: masuk dan keluar bergantian per rombongan
+  const busy = () => fleet.some(v => v.state === 'in' || v.state === 'out' || (v.drop && v.state === 'parked'));
+  const start = (v, ph) => { v.state = ph; v.paid = false; v.tap = 0; v.leg = 0; v.s = 0; v.v = ph === 'in' ? 6 : 0; v.on = true; if (v.rider) v.rider.visible = true; };
+  function direct(dt) { // masuk dan keluar bergantian per rombongan supaya tidak berpapasan di bukaan lahan parkir
+    if (shut || gate.open < 1) return;
     last += dt; for (const v of fleet) if (v.state === 'away' || v.state === 'parked') v.timer -= dt;
-    const ready = ph => fleet.filter(v => v.state === (ph === 'in' ? 'away' : 'parked') && v.timer <= 0).sort((a, b) => a.timer - b.timer)[0];
+    const ready = ph => fleet.filter(v => !(v.drop && ph === 'out') && v.state === (ph === 'in' ? 'away' : 'parked') && v.timer <= 0).sort((a, b) => a.timer - b.timer)[0];
     if (!busy()) { batch = 0; const other = phase === 'in' ? 'out' : 'in'; if (ready(other)) phase = other; }
+    for (const v of fleet) if (v.drop && v.state === 'parked' && v.timer <= 0) start(v, 'out');
+    if (moving() || waiting()) return; // selama bus bermanuver, kendaraan lain ditahan satpam
     const v = batch < 3 && last > 5 && ready(phase); if (!v) return;
     if (phase === 'in' && through.some(o => o.lane === 1 && o.x < -78)) return;
     if (phase === 'out' && fleet.some(o => o.state === 'out' && (!o.leg || o.z < -22 || (stage && o.x < -17.5)))) return; // keluar dari petak satu per satu
-    v.state = phase; v.paid = false; v.tap = 0; v.leg = 0; v.s = 0; v.v = phase === 'in' ? 6 : 0; v.on = true; if (v.rider) v.rider.visible = true; last = 0; batch++;
+    start(v, phase); last = 0; batch++;
   }
   /** Jarak bebas menyusuri lintasan sendiri, jadi tetap benar di tikungan: antre di belakang rombongan, berhenti untuk orang. */
   function pathGap(v, c, reverse, player) {
     let best = 99; const front = [], last = v.leg === v.trips[v.state].length - 1, done = k => k.state === 'in' ? k.s : k.s - k.trips.out[k.leg].c.len; // masuk diukur dari awal jalan, keluar dari ujung jalan
     if (last) for (const o of fleet) if (o !== v && o.state === v.state && o.leg === v.leg) { const d = done(o) - done(v); if (d > 0 || (d === 0 && o.id < v.id)) { best = Math.min(best, d - v.long - o.long); if (Math.hypot(o.x - v.x, o.z - v.z) < 14) front.push(o); } }
-    const walkers = campusRoot.visible ? people.filter(p => p.f === 1 && !p.sit && !p.stair && p.shown && Math.abs(p.x - v.x) < 10 && Math.abs(p.z - v.z) < 10) : []; for (const p of [...walkers]) if (p.path.length && p.wait <= 0) walkers.push({ x: p.x + Math.sin(p.yaw) * .8, z: p.z + Math.cos(p.yaw) * .8 }); // termasuk posisinya sesaat lagi
+    const walkers = campusRoot.visible ? people.filter(p => p.f === 1 && !p.sit && !p.stair && p.shown && Math.abs(p.x - v.x) < 10 && Math.abs(p.z - v.z) < 10) : []; for (const p of [...walkers]) if (p.path.length && p.wait <= 0) for (const k of [.8, 1.6]) walkers.push({ x: p.x + Math.sin(p.yaw) * k, z: p.z + Math.cos(p.yaw) * k }); // termasuk posisinya sesaat lagi
     if (player) walkers.push(player);
     const body = (o, x, z) => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.hx + dz * o.hz) < o.long + v.wide + .2 && Math.abs(dx * o.hz - dz * o.hx) < o.wide + v.wide + .2; }; // jalur berbelok balik: dekat walau jarak lintasannya jauh
-    if (walkers.length || front.length) for (let d = v.long * .5; d < Math.min(9, c.len - v.s + v.long); d += .5) {
+    if (walkers.length || front.length) for (let d = walkers.length ? 0 : v.long * .5; d < Math.min(9, c.len - v.s + v.long); d += .5) {
       const u = Math.min(1, (v.s + d) / c.len), q = c.getPointAt(u), over = Math.max(0, v.s + d - c.len), t = c.getTangentAt(u), x = q.x + t.x * over, z = q.z + t.z * over;
-      if (walkers.some(p => Math.hypot(p.x - x, p.z - z) < v.wide + .45)) { best = Math.min(best, d - v.long - .3); break; }
-      if (front.some(o => body(o, x, z))) { best = Math.min(best, d - v.long); break; }
+      if (walkers.some(p => Math.hypot(p.x - x, p.z - z) < v.wide + (z > 29.7 ? .1 : .45))) { best = Math.min(best, d - v.long - .3); break; }
+      if (d >= v.long * .5 && front.some(o => body(o, x, z))) { best = Math.min(best, d - v.long); break; }
     }
     return best;
   }
@@ -281,30 +372,30 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
       if (o.state === 'parked' || (mutual && v.id < o.id)) continue; const along = Math.abs(o.hx * hx + o.hz * hz), across = Math.abs(o.hx * hz - o.hz * hx); // ukuran o dilihat dari arah v
       see(o.x, o.z, along * o.wide + across * o.long, along * o.long + across * o.wide);
     }
-    if (campusRoot.visible) for (const p of people) if (p.f === 1 && !p.sit && !p.stair && p.shown) see(p.x, p.z, .42, .5);
+    if (campusRoot.visible) for (const p of people) if (p.f === 1 && !p.sit && !p.stair && p.shown && !(v.z > 29.7 && p.z < 29.2)) see(p.x, p.z, .42, .5); // pejalan di trotoar tidak menahan mobil di jalan raya
     if (player) see(player.x, player.z, .5, .8);
     return best;
   }
   const ease = (v, want, dt) => { v.v += Math.max(-9 * dt, Math.min(2.4 * dt, want - v.v)); if (v.v < .02) v.v = 0; };
   function drive(dt, player) {
     for (const v of through) {
-      v.hx = v.lane; v.hz = 0; const g = gap(v, 1, player); ease(v, Math.min(v.cruise, Math.max(0, (g - 1.6) * 1.3)), dt); v.x += v.lane * v.v * dt;
-      if (Math.abs(v.x) > 95) { v.x = -95 * v.lane; if (vehicles.some(o => o !== v && o.on && Math.abs(o.x - v.x) < 9 && Math.abs(o.z - (v.lane > 0 ? 30.2 : 33.9)) < 1.5)) v.x -= 12 * v.lane; }
+      v.hx = v.lane; v.hz = 0; let g = gap(v, 1, player); if (holds(v.lane)) { const d = (HOLD[v.lane] - v.x) * v.lane - v.long; if (d > -.4) g = Math.min(g, d + 1.6); } ease(v, Math.min(v.cruise, Math.max(0, (g - 1.6) * 1.3)), dt); v.x += v.lane * v.v * dt;
+      if (Math.abs(v.x) > 95 && v.x * v.lane > 0) v.x = v.lane * Math.min(-95, ...vehicles.filter(o => o !== v && o.on && o.x * v.lane < -80 && Math.abs(o.z - (v.lane > 0 ? 30.4 : 33.9)) < 1.5).map(o => o.x * v.lane - o.long - v.long - 5)); // muncul lagi di belakang antrean
       v.z = v.lane > 0 ? 30.2 : 33.9; v.g.position.set(v.x, 0, v.z); v.g.rotation.y = v.lane > 0 ? 0 : Math.PI; v.g.visible = Math.abs(v.x) < 95.5;
     }
     if (!campusRoot.visible) return;
-    direct(dt); moveArms(dt);
+    direct(dt); moveArms(dt); runBus(dt, player);
     for (const v of fleet) {
       v.g.visible = v.on; if (v.state !== 'in' && v.state !== 'out') continue;
       const { c, reverse } = v.trips[v.state][v.leg], left = c.len - v.s, lastLeg = v.leg === v.trips[v.state].length - 1, stop = !lastLeg || v.state === 'in';
       let want = reverse ? 1.1 : v.z > 28.8 ? (v.state === 'in' && v.x > -26 ? 4 : 7.5) : left < 9 && v.state === 'in' ? 1.7 : 3.6;
       if (stop) want = Math.min(want, .25 + left * .9);
       if (v.s > 0 || !v.leg) want = Math.min(want, Math.max(0, (Math.min(gap(v, reverse ? -1 : 1, player), pathGap(v, c, reverse, player)) - .9) * 1.2));
-      const { gate } = v.trips[v.state][v.leg]; if (gate) want = Math.min(want, atGate(v, gate, dt));
+      const { gate } = v.trips[v.state][v.leg]; if (gate && !tour?.depan) want = Math.min(want, atGate(v, gate, dt));
       if (v.state === 'out' && v.x > 9 && v.z > 23.5 && v.z < 26.5 && vehicles.some(o => o.on && o !== v && o.z > 29 && o.z < 31.5 && o.x > -16 && o.x < 15)) want = 0; // beri jalan sebelum masuk jalan raya
       v.back = !!reverse; ease(v, want, dt); v.s = Math.min(c.len, v.s + v.v * dt); const u = v.s / c.len; place(v, c.getPointAt(u), c.getTangentAt(u), reverse);
       if (c.len - v.s < .03) {
-        if (!lastLeg) { v.leg++; v.s = 0; v.v = 0; } else if (v.state === 'in') { v.state = 'parked'; v.v = 0; v.back = false; v.timer = 22 + rnd() * 35; if (v.rider) v.rider.visible = false; } else { v.state = 'away'; v.on = false; v.timer = 6 + rnd() * 16; v.x = 0; v.z = 200; }
+        if (!lastLeg) { v.leg++; v.s = 0; v.v = 0; } else if (v.state === 'in') { v.state = 'parked'; v.v = 0; v.back = false; v.timer = v.drop ? 6 : 22 + rnd() * 35; if (v.rider) v.rider.visible = false; } else { v.state = 'away'; v.on = false; v.timer = 6 + rnd() * 16; v.x = 0; v.z = 200; }
       }
     }
   }
@@ -323,5 +414,5 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
   function seating(on, teras, top = 9) { // top = lantai teratas yang dipakai
     const n = {}; for (const zone of new Set(people.map(p => p.zone))) if (zone) { const list = seatsIn(zone, on, teras, top).sort((a, b) => a.order - b.order); n[zone] = list.length; list.forEach((p, i) => { p.rank = i / list.length; }); } return n;
   }
-  return { root, update, setStage, seating, seal, vehicles, fleet, people };
+  return { root, update, setStage, setTour, setShut, buses, gate, seating, seal, vehicles, fleet, people };
 }

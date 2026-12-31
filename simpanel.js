@@ -1,16 +1,23 @@
+import { TOUR, sebut, susun } from './bus.js';
+
 // Panel rencana per fase dan simulasi keramaian: pilihan fase dan tahun, gedung yang aktif, grafik orang per jam, dan keadaan tiap fasilitas.
 const LEVEL = [['✓', 'Cukup'], ['!', 'Padat'], ['✕', 'Kurang']];
 const jam = t => `${String(Math.floor(t)).padStart(2, '0')}.${String(Math.round(t % 1 * 60)).padStart(2, '0')}`;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-export function createSimPanel(root, { onFase, onStep, onHour, onPlay, onClose }) {
+export function createSimPanel(root, { onFase, onTour, onGates, onStep, onHour, onPlay, onClose }) {
   const close = el('button', 'x', '×'); close.setAttribute('aria-label', 'Tutup simulasi'); close.onclick = onClose;
   const step = el('div', 'step'), less = el('button', '', '−'), more = el('button', '', '+'), prodi = el('b'), info = el('p'), fase = el('div', 'fase'), judul = el('h3'), rencana = el('div'), lanjut = el('div');
   const fases = [1, 2, 3, 4].map(n => { const b = el('button', '', `Fase ${n}`); b.onclick = () => onFase(n); fase.append(b); return b; });
+  const tour = el('div', 'tour'), isi = el('p'), kosong = el('button', '', 'Tanpa tour'); let rombongan = []; kosong.onclick = () => onTour([]); kosong.style.cssText = 'width:100%;margin-bottom:8px';
+  const tours = Object.entries(TOUR).map(([k, { nama }]) => { // jumlah tiap kendaraan bisa dicampur
+    const kurang = el('button', '', '−'), tambah = el('button', '', '+'), n = el('b'), baris = el('div', 'step'); kurang.setAttribute('aria-label', `Kurangi ${nama}`); tambah.setAttribute('aria-label', `Tambah ${nama}`);
+    kurang.onclick = () => { const l = [...rombongan]; l.splice(l.lastIndexOf(k), 1); onTour(l); }; tambah.onclick = () => onTour([...rombongan, k]); baris.append(kurang, n, tambah); tour.append(baris); return { k, nama, n, kurang, tambah };
+  }), gerbang = el('p'), pagar = el('div', 'fase tour'), pagars = [[true, 'Gerbang buka'], [false, 'Gerbang tutup']].map(([open, nama]) => { const b = el('button', '', nama); b.style.gridColumn = 'span 3'; b.onclick = () => onGates(open); pagar.append(b); return [open, b]; });
   less.onclick = () => onStep(-1); more.onclick = () => onStep(1); step.append(less, prodi, more);
   const cap = el('p', 'cap'), chart = el('div', 'chart'), axis = el('div', 'axis'), rows = el('div', 'rows'), sum = el('div', 'sum'), acts = el('div', 'acts'), play = el('button'), peak = el('button', '', 'Jam tersibuk'), foot = el('p', 'foot', 'Perkiraan untuk satu hari kuliah yang padat, bukan data sebenarnya.');
   for (const t of ['07', '12', '17', '21']) axis.append(el('span', '', t));
-  acts.append(play, peak); root.append(close, el('h2', '', 'Rencana per fase'), fase, judul, step, info, rencana, cap, chart, axis, acts, sum, rows, lanjut, foot);
+  acts.append(play, peak); root.append(close, el('h2', '', 'Rencana per fase'), fase, judul, step, info, rencana, el('h3', '', 'Kondisi khusus: tour'), tour, kosong, isi, pagar, gerbang, cap, chart, axis, acts, sum, rows, lanjut, foot);
   let day = null, now = 12, hover = null;
   const caption = () => { const s = hover ?? day.at(now); cap.textContent = `Pukul ${jam(s.t)}: ${s.mahasiswa} mahasiswa, ${s.warga} warga`; };
   function drawChart() {
@@ -22,7 +29,12 @@ export function createSimPanel(root, { onFase, onStep, onHour, onPlay, onClose }
     peak.onclick = () => onHour(day.hours.reduce((a, b) => b.mahasiswa + b.warga > a.mahasiswa + a.warga ? b : a).t);
   }
   const daftar = (title, items, cls) => { const ul = el('ul', cls); ul.append(...items); return [el('h3', '', title), ul]; };
-  function showPlan({ fase: n, tahun, info: f, gedung, programs }) {
+  function showPlan({ fase: n, tahun, info: f, gedung, programs, tour: jenis, shut }) {
+    rombongan = jenis; const plan = jenis.length ? susun(jenis) : null, sisi = plan ? plan.slots.length - (plan.depan ? 1 : 0) : 0;
+    for (const { k, nama, n, kurang, tambah } of tours) { const ada = jenis.filter(q => q === k).length; n.textContent = `${ada} ${nama}`; kurang.disabled = !ada; tambah.disabled = !susun([...jenis, k]); }
+    kosong.hidden = !plan; isi.textContent = plan ? `${sebut(jenis)}: ${sisi} di jalur samping${plan.depan ? ', 1 di jalur gerbang kiri' : ''}.` : 'Tekan + untuk mendatangkan bus atau Elf. Boleh dicampur.';
+    for (const [open, b] of pagars) b.setAttribute('aria-pressed', open === !shut);
+    gerbang.textContent = shut ? 'Semua gerbang dan pintu pejalan kaki ditutup, tidak ada yang keluar masuk.' : plan?.depan ? 'Rombongan datang dan pulang beriringan, masuknya mundur. Jalur kiri terpakai, jadi mobil sementara masuk lewat gerbang tengah.' : plan ? 'Rombongan datang dan pulang beriringan, masuknya mundur lewat gerbang kiri. Mobil lewat di lajur sebelahnya.' : 'Parkir masuk lewat gerbang kiri, antar jemput lewat gerbang tengah, semua keluar lewat gerbang kanan.';
     fases.forEach((b, i) => b.setAttribute('aria-pressed', i + 1 === n)); judul.textContent = n ? `Fase ${n}: ${f.nama}` : 'Atur sendiri';
     less.setAttribute('aria-label', n ? 'Mundur satu tahun' : 'Kurangi prodi'); more.setAttribute('aria-label', n ? 'Maju satu tahun' : 'Tambah prodi');
     prodi.textContent = n ? `Tahun ke-${tahun}` : `${programs.length} prodi`; less.disabled = n ? tahun <= 1 : programs.length <= 1; more.disabled = n ? tahun >= f.tahun : programs.length >= 6;

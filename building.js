@@ -6,6 +6,7 @@ import { buildCampus, blockers, LEVEL, ROOMS, STAIR, ALLEY, LOT, YARD, FLOOR_TIT
 import { PLOT, inPlot } from './expansion.js';
 import { LOTS, inLot, yardFor } from './parking.js';
 import { createDay } from './simulation.js';
+import { ROMBONGAN, sebut, susun } from './bus.js';
 import { FASE, PRODI, buildings, programsAt } from './phases.js';
 import { createSimPanel } from './simpanel.js';
 import { WING4 } from './floor4.js';
@@ -690,7 +691,7 @@ function startWalk(room, floor = 1) {
 /* ---------- Simulasi keramaian ---------- */
 const sim = { on: false, fase: 0, tahun: 1, prodi: 2, play: false, clock: 0, day: null, now: null, key: '' };
 const simPanel = createSimPanel($('sim'), {
-  onFase: n => setPhase(n, 1),
+  onFase: n => setPhase(n, 1), onTour: setTour, onGates: setGates,
   onStep: d => { if (sim.fase) return setPhase(sim.fase, sim.tahun + d); sim.prodi = Math.max(1, Math.min(6, sim.prodi + d)); simulate(); }, onHour: t => { sim.play = false; setSun(t); }, onClose: () => setSim(false),
   onPlay: () => { sim.play = !sim.play; if (sim.play) { sim.clock = state.hour >= 21 ? 7 : state.hour; setSun(sim.clock); } simulate(); },
 });
@@ -712,7 +713,7 @@ function simulate() {
     sim.programs = sim.fase ? programsAt(sim.fase, sim.tahun) : PRODI.slice(0, sim.prodi).map(p => ({ ...p, angkatan: p.tahun }));
     sim.day = createDay({ programs: sim.programs, env: { classes: ids.filter(i => i.startsWith('kelas-')), labs: ids.filter(i => i.startsWith('lab-')), up: added(), cap: { makan: cap.makan, pustaka: cap.pustaka, teras: options.teras ? cap.teras ?? 0 : 0, musala: cap.musala, dosen: cap.dosen }, ...LOTS[options.park] } });
   }
-  sim.now = sim.day.at(state.hour); simPanel.show(sim.day, state.hour, sim.play, { fase: sim.fase, tahun: sim.tahun, info: FASE[sim.fase - 1], gedung: sim.fase ? buildings(sim.fase, sim.tahun) : [], programs: sim.programs });
+  sim.now = sim.day.at(state.hour); simPanel.show(sim.day, state.hour, sim.play, { fase: sim.fase, tahun: sim.tahun, info: FASE[sim.fase - 1], gedung: sim.fase ? buildings(sim.fase, sim.tahun) : [], programs: sim.programs, tour: options.bus, shut: options.shut });
 }
 function setSim(on) { sim.on = on; sim.play = false; sim.key = ''; if (on && !state.life) { state.life = life.root.visible = true; } state.aktif = 9; if (on) setSun(12); if (on && !sim.fase && sameAs(FASE[0].atur(1))) setPhase(1, 1, false); document.body.classList.toggle('simulating', on); refresh(); }
 const fill = zone => sim.seats[zone] === 0 ? 0 : (sim.now.isi[zone] ?? sim.now.isi.lain) * (zone.startsWith('kelas-') ? Math.min(1, 25 / sim.seats[zone]) : 1); // sekat terbuka: satu rombel tidak memenuhi kelas besar
@@ -721,7 +722,7 @@ function ui() {
   document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === state.view));
   document.querySelectorAll('#floors button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.k === (walk.active ? walk.floor : state.floor)));
   document.querySelectorAll('#mode button[data-k]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.k === 'd') === state.dream));
-  $('spin').setAttribute('aria-pressed', state.spin); $('life').setAttribute('aria-pressed', state.life); $('teras').setAttribute('aria-pressed', options.teras); $('teras').hidden = $('stt').hidden = !state.dream; $('stt').setAttribute('aria-pressed', options.stt); $('simulasi').hidden = !state.dream; $('simulasi').setAttribute('aria-pressed', sim.on); $('sim').hidden = !sim.on || !state.dream || walk.active; $('park').hidden = $('up').hidden = $('up5').hidden = !state.dream; $('up').setAttribute('aria-pressed', options.up > 0); $('up5').setAttribute('aria-pressed', options.up > 1); for (const n of [4, 5]) document.querySelector(`#floors [data-k="${n}"]`).hidden = n > 3 + added(); $('park').setAttribute('aria-pressed', options.park > 0); $('park').innerHTML = options.park ? `Parkir <span>tahap </span>${options.park}` : '<span>Perluasan </span>Parkir'; $('isi').hidden = !phaseOn('s'); $('isi').innerHTML = `<span>Dome: </span>${DOME_USE[options.dome]}`; document.querySelector('#views [data-k=dome]').hidden = !phaseOn('s'); controls.autoRotate = state.spin;
+  $('spin').setAttribute('aria-pressed', state.spin); $('life').setAttribute('aria-pressed', state.life); $('teras').setAttribute('aria-pressed', options.teras); $('teras').hidden = $('stt').hidden = !state.dream; $('stt').setAttribute('aria-pressed', options.stt); $('simulasi').hidden = !state.dream; $('simulasi').setAttribute('aria-pressed', sim.on); $('sim').hidden = !sim.on || !state.dream || walk.active; $('bus').hidden = !state.dream; $('bus').setAttribute('aria-pressed', !!options.bus.length); $('gates').hidden = !state.dream; $('gates').setAttribute('aria-pressed', !!options.shut); $('gates').textContent = options.shut ? 'Buka gerbang' : 'Tutup gerbang'; $('bus').textContent = options.bus.length ? sebut(options.bus) : 'Tour'; $('park').hidden = $('up').hidden = $('up5').hidden = !state.dream; $('up').setAttribute('aria-pressed', options.up > 0); $('up5').setAttribute('aria-pressed', options.up > 1); for (const n of [4, 5]) document.querySelector(`#floors [data-k="${n}"]`).hidden = n > 3 + added(); $('park').setAttribute('aria-pressed', options.park > 0); $('park').innerHTML = options.park ? `Parkir <span>tahap </span>${options.park}` : '<span>Perluasan </span>Parkir'; $('isi').hidden = !phaseOn('s'); $('isi').innerHTML = `<span>Dome: </span>${DOME_USE[options.dome]}`; document.querySelector('#views [data-k=dome]').hidden = !phaseOn('s'); controls.autoRotate = state.spin;
 }
 const btn = (box, k, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.dataset.k = k; b.onclick = fn; $(box).append(b); };
 for (const k in VIEWS) btn('views', k, VIEWS[k][0], () => goto(k));
@@ -737,6 +738,19 @@ $('park').onclick = () => {
   options.park = (options.park + 1) % 3; dropRoom(); life.setStage(options.park); refresh();
   if (options.park && state.floor === ALL) { state.view = ''; flyTo([-54, 40, 34], [-22, 0, -8]); }
 };
+/** Buka atau tutup semua gerbang dan pintu pejalan kaki; saat tutup tidak ada yang keluar masuk. */
+function setGates(open) {
+  options.shut = !open; options.bus = []; if (!state.life) state.life = life.root.visible = true; dropRoom(); life.setShut(!open); refresh();
+  if (!walk.active) { state.room = null; if (state.floor !== ALL) setFloor(ALL); state.view = ''; flyTo([-4, 19, 58], [-3, 0, 22]); ui(); }
+}
+$('gates').onclick = () => setGates(!!options.shut);
+/** Hari tour: list = kunci TOUR tiap kendaraan yang datang; kosong = hari biasa. Rombongan yang tidak muat diabaikan. */
+function setTour(list) {
+  const ada = list.length > 0, plan = ada && susun(list); if (ada && !plan) return;
+  if (ada && options.shut) setGates(true); options.bus = list; if (ada && !state.life) state.life = life.root.visible = true; dropRoom(); life.setTour(list); refresh();
+  if (ada && !walk.active) { state.room = null; if (state.floor !== ALL) setFloor(ALL); state.view = ''; list.length > 1 ? flyTo([-62, 46, 72], [-22, 0, 14]) : flyTo([-36, 17, 50], [-10, 0, 23]); ui(); }
+}
+$('bus').onclick = () => { const k = [[], ...Object.values(ROMBONGAN)]; setTour(k[(k.findIndex(l => l.join() === options.bus.join()) + 1) % k.length]); };
 /** Lantai 5 berdiri di atas lantai 4: menyalakannya ikut membangun lantai 4, melepas lantai 4 ikut melepas lantai 5. */
 const setUp = n => { options.up = n; dropRoom(); refresh(); if (state.view) goto(state.view); };
 $('up').onclick = () => setUp(options.up ? 0 : 1); $('up5').onclick = () => setUp(options.up > 1 ? 1 : 2);
@@ -768,6 +782,8 @@ controls.addEventListener('start', () => { fly = null; state.view = ''; ui(); })
 
 // Tinggi bar bawah berubah saat tombolnya turun baris; panel ruangan menyesuaikan supaya tombolnya tidak tertutup
 new ResizeObserver(() => document.body.style.setProperty('--ui', `${$('ui').offsetHeight}px`)).observe($('ui'));
+// Batas bawah baris tombol atas, supaya panel di layar kecil selalu mulai di bawahnya
+new ResizeObserver(() => document.documentElement.style.setProperty('--bar', `${$('mode').getBoundingClientRect().bottom}px`)).observe($('mode'));
 /** Kompas: jarum menunjuk utara mengikuti arah kamera. */
 const needle = $('jarum'), aim = V3(0, 0, 0); let turned = null;
 function turnNeedle() { camera.getWorldDirection(aim); const a = Math.round(-azimuth(aim.x, aim.z)); if (a !== turned) { turned = a; needle.setAttribute('transform', `rotate(${a})`); $('utara').setAttribute('transform', `rotate(${-a})`); } // hurufnya tetap tegak
