@@ -1,1 +1,5 @@
 .DS_Store
+
+# Alamat dan koordinat gedung: hanya di komputer sendiri
+*.local.json
+referensi/
