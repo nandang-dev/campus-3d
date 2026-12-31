@@ -2,9 +2,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildCampus, blockers, LEVEL, ROOMS, STAIR, ALLEY, LOT, YARD, FLOOR_TITLE, RAMP, CAFE_STEP, SECRET, rails3, options } from './campus.js';
+import { buildCampus, blockers, LEVEL, ROOMS, STAIR, ALLEY, LOT, YARD, FLOOR_TITLE, RAMP, CAFE_STEP, SECRET, rails3, options, FOLDS } from './campus.js';
 import { PLOT, inPlot } from './expansion.js';
-import { inLot, yardFor } from './parking.js';
+import { LOTS, inLot, yardFor } from './parking.js';
+import { createDay } from './simulation.js';
+import { FASE, PRODI, buildings, programsAt } from './phases.js';
+import { createSimPanel } from './simpanel.js';
 import { WING4 } from './floor4.js';
 import { azimuth, sunAt } from './compass.js';
 import { createWalk } from './walk.js';
@@ -82,10 +85,10 @@ const mat = {
 
 /* ---------- Pengumpul geometri: satu mesh per material per lapisan ---------- */
 const scene = new THREE.Scene();
-// c1..c4 = pelat di atas tiap lantai, dipisah supaya bisa dibuka saat melihat isi ruangan.
-const LAYERS = ['site', 'f1', 'c1', 'f2', 'c2', 'f3', 'c3', 'f4', 'c4', 'roof'];
+// c1..c5 = pelat di atas tiap lantai, dipisah supaya bisa dibuka saat melihat isi ruangan.
+const LAYERS = ['site', 'f1', 'c1', 'f2', 'c2', 'f3', 'c3', 'f4', 'c4', 'f5', 'c5', 'roof'];
 // Fase: '' = selalu tampil, 'n' = hanya "Sekarang", 'd' = hanya "Impian".
-const PHASES = ['', 'n', 'd', 't', 'o', 'x', 'a', 's', 'b', 'e', 'r', 'p', '0', '1', '2', '3', '4', '5', '6', '7', 'k', 'q']; // 'a' / 's' = Impian tahap akademi / STT, 'b' / 'e' / 'r' = dome untuk olahraga / acara / robotika, 'p' = lahan sebelum diperluas, '0'-'7' = tahap perluasan parkir (lihat PHASE_ON), 'k' / 'q' = lantai 4 dibangun / belum
+const PHASES = ['', 'n', 'd', 't', 'o', 'x', 'a', 's', 'b', 'e', 'r', 'p', '0', '1', '2', '3', '4', '5', '6', '7', 'k', 'q', 'l', 'm', 'u', 'v', 'w', 'y', ...FOLDS.slice(1).flatMap(f => [f.shut, f.open])]; // 'a' / 's' = Impian tahap akademi / STT, 'b' / 'e' / 'r' = dome untuk olahraga / acara / robotika, 'p' = lahan sebelum diperluas, '0'-'7' = tahap perluasan parkir (lihat PHASE_ON), 'k' / 'q' = lantai 4 dibangun / belum, 'l' = lantai 5 dibangun, 'm' = lantai 4 jadi lantai teratas, 'u' / 'v' = teras lantai 4 / 5, 'w' / 'y' = sekat lab komputer tertutup / terbuka
 // 'o' / 'x' = food court buka / tutup di Impian
 const bins = Object.fromEntries(LAYERS.flatMap(l => PHASES.map(p => [l + p, new Map()])));
 let layer = 'site', phase = '', sink = null;
@@ -373,12 +376,13 @@ arcade([10.7, 7.2, 3.7, .6, -3.2, -7, -10.7].map(x => [x, -8.7]), Y.deck3, 11.8,
 const EAVE = [[0, 11.7], [.35, 11.76], [.42, 11.95], [1.3, 12.5], [1.3, 12.64], [1.55, 12.68], [1.55, 12.9]], RISE = 4.3;
 at('c3', 'q', () => loft(o => mainOutline(o).all, EAVE, mat.concrete, mat.inner)); at('c3', 'k', () => loft(o => mainOutline(o).all, EAVE, mat.concrete, mat.inner, WELL));
 const RAIL4 = [[9.07, -10.1], [-5.6, -10.1]], RAIL4L = [[-10.95, -10.1], [-12.1, -10.1], [-12.1, 10.1]], RAIL4R = [[12.1, 10.1], [12.1, -10.1], [10.36, -10.1]]; // celah di antaranya untuk jembatan tangga putar
-at('f4', 'k', () => {
-  upperFloor(Y.top, 16.1, withY([...mainOutline(1.1).front, [HW + 1.1, HD + 1.1]], Y.top), 7);
-  arcade([10.7, 7.2, 3.7, .6, -3.2, -7, -10.7].map(x => [x, -8.7]), Y.top, 16.1, 1.35, 7);
-  for (const p of [RAIL4, RAIL4L, RAIL4R]) balustrade(withY(p, Y.top), mat.ornament, { post: 3.1 });
+for (const [l, p, up] of [['f4', 'k', 0], ['f5', 'l', RISE]]) at(l, p, () => {
+  const y = Y.top + up;
+  upperFloor(y, 16.1 + up, withY([...mainOutline(1.1).front, [HW + 1.1, HD + 1.1]], y), 7);
+  arcade([10.7, 7.2, 3.7, .6, -3.2, -7, -10.7].map(x => [x, -8.7]), y, 16.1 + up, 1.35, 7);
+  for (const r of [RAIL4, RAIL4L, RAIL4R]) balustrade(withY(r, y), mat.ornament, { post: 3.1 });
 });
-at('c4', 'k', () => loft(o => mainOutline(o).all, EAVE.map(([o, y]) => [o, y + RISE]), mat.concrete, mat.inner));
+for (const [l, p, n, well] of [['c4', 'm', 1], ['c4', 'l', 1, WELL], ['c5', 'l', 2]]) at(l, p, () => loft(o => mainOutline(o).all, EAVE.map(([o, y]) => [o, y + n * RISE]), mat.concrete, mat.inner, well));
 
 /* ---------- Atap ---------- */
 layer = 'roof';
@@ -539,13 +543,15 @@ const VIEWS = {
   atas: ['Atas', [15, 62, 35], [0, 2, 0]],
 };
 const cutaway = n => { const y = LEVEL[n].y; return [[4, y + 31, 21], [0, y, -2.5]]; };
-const ALL = 9, FLOORS = [['Lantai 1', 1], ['Lantai 2', 2], ['Lantai 3', 3], ['Lantai 4', 4], ['Atap', ALL]]; // ALL = seluruh bangunan beserta atap
-const state = { open: true, view: 'tangga', floor: ALL, hour: 15, spin: false, dream: false, life: !still.matches };
+const ALL = 9, FLOORS = [['Lantai 1', 1], ['Lantai 2', 2], ['Lantai 3', 3], ['Lantai 4', 4], ['Lantai 5', 5], ['Atap', ALL]]; // ALL = seluruh bangunan beserta atap
+const state = { aktif: 9, open: true, view: 'tangga', floor: ALL, hour: 15, spin: false, dream: false, life: !still.matches };
 let fly = null, dirty = 3;
 const fit = () => Math.max(1, 1.15 / camera.aspect); // layar sempit: kamera mundur
+/** Jumlah lantai tambahan yang sedang tampil. */
+const added = () => state.dream ? options.up : 0;
 function goto(k, instant) {
-  const [, p, t] = VIEWS[k], tall = phaseOn('k') && (k === 'depan' || k === 'tangga'); // gedung lebih tinggi: mundur sedikit dan menengadah
-  state.view = k; if (tall) flyTo(p.map((v, i) => t[i] + (v - t[i]) * 1.15 + (i === 1 ? 1.2 : 0)), [t[0], t[1] + 1.8, t[2]], instant); else flyTo(p, t, instant);
+  const [, p, t] = VIEWS[k], tall = (k === 'depan' || k === 'tangga') && added(); // gedung lebih tinggi: mundur sedikit dan menengadah
+  state.view = k; if (tall) flyTo(p.map((v, i) => t[i] + (v - t[i]) * (1 + .15 * tall) + (i === 1 ? 1.2 * tall : 0)), [t[0], t[1] + 1.8 * tall, t[2]], instant); else flyTo(p, t, instant);
 }
 function flyTo(p, t, instant) {
   const to = V3(...t), pos = V3(...p).sub(to).multiplyScalar(Math.min(fit(), 2)).add(to); pos.y = Math.max(pos.y, 1.6);
@@ -562,11 +568,12 @@ function setSun(h) {
   skyU.hi.value.set('#4f93d2').lerp(new THREE.Color('#5b78ab'), warm).lerp(new THREE.Color('#0a1226'), night);
   skyU.lo.value.set('#d3e5f0').lerp(new THREE.Color('#f5cfa6'), warm).lerp(new THREE.Color('#25324f'), night); scene.fog.color.copy(skyU.lo.value);
   document.body.classList.toggle('night', night > .5); state.night = night; setLights(); const open = h >= 8 && h < 21; if (open !== state.open) { state.open = open; refresh(); }
-  $('hr').textContent = `${String(Math.floor(h)).padStart(2, '0')}.${String(h % 1 * 60).padStart(2, '0')}`; $('sun').value = h; dirty = 2;
+  if (sim.on) simulate(); $('hr').textContent = `${String(Math.floor(h)).padStart(2, '0')}.${String(h % 1 * 60).padStart(2, '0')}`; $('sun').value = h; dirty = 2;
 }
 function setLights() {
   campus.lamp.emissiveIntensity = .5 + state.night * 1.6;
-  for (const l of campus.lights) { const f = l.userData.floor; if (l.userData.dome) { l.intensity = phaseOn('s') ? 12 + state.night * 90 : 0; continue; } if (l.userData.court) { l.intensity = state.dream && state.open ? state.night * 16 : 0; continue; } l.intensity = !state.dream || f > shownFloors() || f === 4 && !phaseOn('k') ? 0 : f ? 6 + state.night * 34 : state.night * 40; }
+  const high = (walk.active ? walk.floor : state.floor) === 5; // lampu lantai 4 dipakai bergantian dengan lantai 5 supaya jumlah lampu tidak bertambah
+  for (const l of campus.lights) { const f = l.userData.floor; if (f === 4) l.position.y = high ? 19.7 : 15.4; if (l.userData.dome) { l.intensity = phaseOn('s') ? 12 + state.night * 90 : 0; continue; } if (l.userData.court) { l.intensity = state.dream && state.open ? state.night * 16 : 0; continue; } l.intensity = !state.dream || f > shownFloors() || f > state.aktif || f === 4 && !phaseOn('k') ? 0 : f ? 6 + state.night * 34 : state.night * 40; }
 }
 /** Apakah lapisan fase ini tampil sekarang? Daftar fase ada di PHASES. */
 const DOME_USE = { b: 'Olahraga', e: 'Acara', r: 'Robotika' }; // isi dome, berganti lewat satu tombol
@@ -574,7 +581,8 @@ const PHASE_ON = {
   0: () => state.dream && !options.park, 1: () => state.dream && options.park > 0, 2: () => state.dream && options.park > 1, 3: () => state.dream && options.park === 1,
   4: () => state.dream && options.stt !== options.park > 0, 5: () => state.dream && options.stt !== options.park > 1, // pagar antara lahan parkir dan lahan dome: berdiri bila hanya salah satunya yang dibeli
   6: () => !PHASE_ON[1](), 7: () => !PHASE_ON[2](), // sawah tetangga yang belum dibeli
-  k: () => state.dream && options.up, q: () => !PHASE_ON.k(),
+  k: () => added() > 0, q: () => !PHASE_ON.k(), l: () => added() > 1, m: () => added() === 1, u: () => PHASE_ON.k() && options.teras, v: () => PHASE_ON.l() && options.teras,
+  ...Object.fromEntries(FOLDS.flatMap(({ id, floor, shut, open }) => { const built = () => state.dream && floor <= 3 + added(); return [[shut, () => built() && !options.folds[id]], [open, () => built() && !!options.folds[id]]]; })),
   n: () => !state.dream, d: () => state.dream, t: () => state.dream && options.teras, o: () => state.dream && state.open, x: () => state.dream && !state.open,
   s: () => state.dream && options.stt, a: () => state.dream && !options.stt, p: () => !(state.dream && options.stt), b: () => PHASE_ON.s() && options.dome === 'b', e: () => PHASE_ON.s() && options.dome === 'e', r: () => PHASE_ON.s() && options.dome === 'r',
 };
@@ -582,17 +590,17 @@ const phaseOn = p => !p || PHASE_ON[p]();
 const shownFloors = () => walk.active ? ALL : state.floor;
 /** Tampil/sembunyi lapisan sesuai mode, lantai, dan mode jalan. */
 function refresh() {
-  const up = phaseOn('k'); if (state.floor === 4 && !up) state.floor = ALL;
+  const up = added(); if (state.floor < ALL && state.floor > 3 + up) state.floor = ALL;
   const n = shownFloors(), open = state.dream && n < ALL; // di Impian, plafon lantai teratas dibuka
   const show = { site: true, roof: n === ALL };
-  for (const i of [1, 2, 3, 4]) { show['f' + i] = i <= n; show['c' + i] = i < n || (i === n && !open); }
+  for (const i of [1, 2, 3, 4, 5]) { show['f' + i] = i <= n; show['c' + i] = i < n || (i === n && !open); }
   for (const l of LAYERS) for (const p of PHASES) groups[l + p].visible = show[l] && phaseOn(p);
-  for (const p of PHASES) groups['roof' + p].position.y = up ? RISE : 0; // atap dan tandon ikut naik
+  for (const p of PHASES) groups['roof' + p].position.y = up * RISE; // atap dan tandon ikut naik
   for (const [p, im] of grass) im.visible = phaseOn(p);
   for (const [mesh, now, dream] of swaps) mesh.material = state.dream ? dream : now;
   const wide = phaseOn('s') || phaseOn('1') ? 72 : 46, cam = sun.shadow.camera; // lahan STT lebih luas, jangkauan bayangan ikut melebar
   if (cam.right !== wide) { Object.assign(cam, { left: -wide, right: wide, top: wide, bottom: -wide, far: wide + 114 }); cam.updateProjectionMatrix(); }
-  setLights(); dirty = 2; panel(); ui();
+  setLights(); dirty = 2; panel(); simulate(); ui();
 }
 function setFloor(n) { state.floor = n; refresh(); }
 /** Ganti Sekarang/Impian dengan transisi memudar singkat. */
@@ -609,9 +617,11 @@ const inside = () => state.dream && state.floor < ALL && !walk.active;
 function panel() {
   $('panel').hidden = !inside(); if (!inside()) return;
   const list = ROOMS.filter(r => r.floor === state.floor && phaseOn(r.phase)).sort((a, b) => (b.phase > '0') - (a.phase > '0')), cur = list.find(r => r.id === state.room);
-  $('ptitle').textContent = cur ? cur.name : FLOOR_TITLE[state.floor];
+  $('ptitle').textContent = (cur ? cur.name : FLOOR_TITLE[state.floor]) + (state.floor > state.aktif ? ' (belum dipakai di fase ini)' : '');
   $('pdesc').textContent = cur ? `${cur.desc} Luas ± ${Math.round((cur.rect[1] - cur.rect[0]) * (cur.rect[3] - cur.rect[2]))} m².` : 'Klik ruangan di gambar atau pilih di sini.';
   $('rooms').replaceChildren(...list.map(r => { const b = document.createElement('button'); b.textContent = r.name; b.setAttribute('aria-pressed', r === cur); b.onclick = () => { state.room = r.id; panel(); }; return b; }));
+  const folds = FOLDS.filter(f => f.floor === state.floor && (!cur || f.rooms.includes(cur.id))), nameOf = id => ROOMS.find(r => r.id === id).name;
+  $('sekat').replaceChildren(...folds.map(f => { const b = document.createElement('button'); b.textContent = `${options.folds[f.id] ? 'Tutup' : 'Buka'} sekat ${nameOf(f.rooms[0])} dan ${nameOf(f.rooms[1]).split(' ').at(-1)}`; b.onclick = () => { options.folds[f.id] = !options.folds[f.id]; if (f.id !== 'lab') life.seal(f.floor, f.side < 0 ? 'a' : 'b', options.folds[f.id]); refresh(); }; return b; }));
   $('enter').textContent = cur ? 'Masuk ke ruang ini' : 'Jalan di lantai ini'; $('enter').onclick = () => startWalk(cur ?? null, state.floor);
 }
 
@@ -631,7 +641,7 @@ const walk = createWalk({
   areas: {
     get 1() { return yardNow(); },
     2: { rects: [[9.9, 11.25, -14.4, -11.9]], polys: [plan(mainOutline(0).all), plan(wingOutline(-.2)), landing.poly], lines: landing.rails },
-    get 4() { return phaseOn('k') ? FLOOR4 : ROOF; }, 5: ROOF,
+    get 4() { return phaseOn('k') ? FLOOR4 : ROOF; }, get 5() { return phaseOn('l') ? FLOOR4 : ROOF; }, 6: ROOF,
     3: { rects: [[9.9, 11.25, -14.4, -12.6]], polys: [plan(mainOutline(.7).all), plan(wingOutline(.6))], lines: rails3(wingOutline).flatMap(r => { const p = plan(r); return p.slice(1).map((q, i) => [p[i], q]); }) },
   },
   rise: (f, x, z) => {
@@ -646,20 +656,28 @@ const walk = createWalk({
   zoneName: (r, f, stairs, x, z) => {
     if (stairs === 'luar') return 'Tangga luar ke ruang kelas';
     if (stairs) return stairs === 'putar' ? 'Tangga putar' : 'Tangga';
-    if (f === (phaseOn('k') ? 5 : 4)) return 'Atap: area tandon air';
+    if (f === 4 + added()) return 'Atap: area tandon air';
     if (r?.id === 'kafe' && x > 7.9) return 'Belakang bar: dekati rak gelas di sebelah mesin kopi untuk masuk dapur';
     if (r) return `Lantai ${f}: ${r.name}`;
-    if (f === 4 && Math.abs(x) < 6.4 && z > 12) return 'Lantai 4: Balkon depan';
-    if (options.teras && f > 1 && f < 4 && Math.abs(x) < 6.4 && z > 12) return f === 2 ? 'Lantai 2: Teras belajar' : 'Lantai 3: Teras kafe';
+    if (options.teras && f > 1 && Math.abs(x) < 6.4 && z > 12) return `Lantai ${f}: Teras ${f % 2 ? 'kafe' : 'belajar'}`;
     if (f > 1 || indoor(x, z)) return `Lantai ${f}: ${Math.abs(x) < 3.4 && z > -9.6 && z < 9.4 ? 'Koridor' : f > 1 ? 'Balkon' : z > 11 ? 'Teras' : 'Selasar'}`;
     if (inLot(x, z)) return `Parkir tahap ${inLot(x, z)}`;
     if (options.stt && z < -27.8 && x < 1.4) return 'Halaman dome';
     return z > 11.5 ? 'Taman depan' : z < -53.3 ? 'Taman belakang' : z < -45.6 ? 'Parkir motor' : z < -27.8 ? 'Parkir mobil' : x < -12 || z < -22.2 ? 'Jalur samping' : 'Plaza belakang';
   },
-  onZone: name => { $('where').textContent = name; ui(); },
+  onZone: name => { $('where').textContent = name; setLights(); ui(); },
   onExit: () => { controls.enabled = true; document.body.classList.remove('walking'); state.view = ''; if (state.floor < ALL) flyTo(...cutaway(state.floor), true); else goto('depan', true); refresh(); },
 });
-const life = createLife({ scene, make: campus.make, seats: campus.seats, crowd: campus.crowd, slots: campus.freeSlots, ground: walk.ground, flight });
+/** Zona simulasi untuk orang di titik tertentu: id ruang kelas/lab, atau kelompok fasilitas. */
+function zoneOf({ x, y, z, gate }) {
+  if (gate && !'dkluv'.includes(gate) && !FOLDS.some(f => f.shut === gate || f.open === gate)) return null; // penghuni dome dan petugas parkir punya jadwal sendiri
+  const f = y < 4 ? 1 : y < 8.5 ? 2 : y < 12.8 ? 3 : y < 17.1 ? 4 : 5, id = ROOMS.find(r => r.floor === f && !(r.phase >= '0' && r.phase <= '9') && inRect(r.rect, x, z))?.id;
+  if (!id) return f > 1 ? 'teras' : null;
+  if (/^(kafe|court|food|outdoor)/.test(id)) return 'makan'; if (/^(pustaka|koleksi|fokus)/.test(id)) return 'pustaka'; if (/^dosen/.test(id)) return 'dosen';
+  return /^(kelas|lab)-|^(studio|organisasi|administrasi|lobi|aula|musala)$/.test(id) ? id : 'lain';
+}
+const inRect = ([a, b, c, d], x, z) => x > a && x < b && z > c && z < d;
+const life = createLife({ zoneOf, scene, make: campus.make, seats: campus.seats, crowd: campus.crowd, slots: campus.freeSlots, ground: walk.ground, flight });
 life.root.visible = state.life;
 function startWalk(room, floor = 1) {
   setDream(true, () => {
@@ -669,11 +687,41 @@ function startWalk(room, floor = 1) {
   });
 }
 
+/* ---------- Simulasi keramaian ---------- */
+const sim = { on: false, fase: 0, tahun: 1, prodi: 2, play: false, clock: 0, day: null, now: null, key: '' };
+const simPanel = createSimPanel($('sim'), {
+  onFase: n => setPhase(n, 1),
+  onStep: d => { if (sim.fase) return setPhase(sim.fase, sim.tahun + d); sim.prodi = Math.max(1, Math.min(6, sim.prodi + d)); simulate(); }, onHour: t => { sim.play = false; setSun(t); }, onClose: () => setSim(false),
+  onPlay: () => { sim.play = !sim.play; if (sim.play) { sim.clock = state.hour >= 21 ? 7 : state.hour; setSun(sim.clock); } simulate(); },
+});
+const sameAs = a => a.park === options.park && a.up === options.up && a.stt === options.stt;
+/** Terapkan satu fase: gedung, parkir, prodi, dan lantai yang dipakai pada tahun ke-n fase itu. */
+function setPhase(n, tahun, move = true) {
+  const ganti = n !== sim.fase; sim.fase = n; sim.tahun = Math.max(1, Math.min(FASE[n - 1].tahun, tahun)); const { park, up, stt } = FASE[n - 1].atur(sim.tahun);
+  Object.assign(options, { park, up, stt }); state.aktif = FASE[n - 1].atur(sim.tahun).lantai; dropRoom(); life.setStage(park); refresh();
+  if (ganti && move && !walk.active) { state.room = null; if (state.floor !== ALL) setFloor(ALL); goto(n > 3 ? 'atas' : 'depan'); }
+}
+/** Hitung ulang bila fase, tahap, teras, atau jumlah prodi berubah, lalu tampilkan jam sekarang. */
+function simulate() {
+  if (!sim.on || !state.dream) return;
+  if (sim.fase && !sameAs(FASE[sim.fase - 1].atur(sim.tahun))) sim.fase = 0; // tahap diubah sendiri lewat tombol atas
+  state.aktif = sim.fase ? FASE[sim.fase - 1].atur(sim.tahun).lantai : 9;
+  const key = [sim.fase, sim.tahun, sim.prodi, options.park, options.up, options.stt, options.teras, JSON.stringify(options.folds)].join();
+  if (key !== sim.key) {
+    sim.key = key; const cap = sim.seats = life.seating(phaseOn, options.teras, state.aktif), ids = ROOMS.filter(r => r.floor > 1 && r.floor <= state.aktif && phaseOn(r.phase)).map(r => r.id);
+    sim.programs = sim.fase ? programsAt(sim.fase, sim.tahun) : PRODI.slice(0, sim.prodi).map(p => ({ ...p, angkatan: p.tahun }));
+    sim.day = createDay({ programs: sim.programs, env: { classes: ids.filter(i => i.startsWith('kelas-')), labs: ids.filter(i => i.startsWith('lab-')), up: added(), cap: { makan: cap.makan, pustaka: cap.pustaka, teras: options.teras ? cap.teras ?? 0 : 0, musala: cap.musala, dosen: cap.dosen }, ...LOTS[options.park] } });
+  }
+  sim.now = sim.day.at(state.hour); simPanel.show(sim.day, state.hour, sim.play, { fase: sim.fase, tahun: sim.tahun, info: FASE[sim.fase - 1], gedung: sim.fase ? buildings(sim.fase, sim.tahun) : [], programs: sim.programs });
+}
+function setSim(on) { sim.on = on; sim.play = false; sim.key = ''; if (on && !state.life) { state.life = life.root.visible = true; } state.aktif = 9; if (on) setSun(12); if (on && !sim.fase && sameAs(FASE[0].atur(1))) setPhase(1, 1, false); document.body.classList.toggle('simulating', on); refresh(); }
+const fill = zone => sim.seats[zone] === 0 ? 0 : (sim.now.isi[zone] ?? sim.now.isi.lain) * (zone.startsWith('kelas-') ? Math.min(1, 25 / sim.seats[zone]) : 1); // sekat terbuka: satu rombel tidak memenuhi kelas besar
+
 function ui() {
   document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === state.view));
   document.querySelectorAll('#floors button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.k === (walk.active ? walk.floor : state.floor)));
   document.querySelectorAll('#mode button[data-k]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.k === 'd') === state.dream));
-  $('spin').setAttribute('aria-pressed', state.spin); $('life').setAttribute('aria-pressed', state.life); $('teras').setAttribute('aria-pressed', options.teras); $('teras').hidden = $('stt').hidden = !state.dream; $('stt').setAttribute('aria-pressed', options.stt); $('park').hidden = $('up').hidden = !state.dream; $('up').setAttribute('aria-pressed', options.up); document.querySelector('#floors [data-k="4"]').hidden = !phaseOn('k'); $('park').setAttribute('aria-pressed', options.park > 0); $('park').innerHTML = options.park ? `Parkir <span>tahap </span>${options.park}` : '<span>Perluasan </span>Parkir'; $('isi').hidden = !phaseOn('s'); $('isi').innerHTML = `<span>Dome: </span>${DOME_USE[options.dome]}`; document.querySelector('#views [data-k=dome]').hidden = !phaseOn('s'); controls.autoRotate = state.spin;
+  $('spin').setAttribute('aria-pressed', state.spin); $('life').setAttribute('aria-pressed', state.life); $('teras').setAttribute('aria-pressed', options.teras); $('teras').hidden = $('stt').hidden = !state.dream; $('stt').setAttribute('aria-pressed', options.stt); $('simulasi').hidden = !state.dream; $('simulasi').setAttribute('aria-pressed', sim.on); $('sim').hidden = !sim.on || !state.dream || walk.active; $('park').hidden = $('up').hidden = $('up5').hidden = !state.dream; $('up').setAttribute('aria-pressed', options.up > 0); $('up5').setAttribute('aria-pressed', options.up > 1); for (const n of [4, 5]) document.querySelector(`#floors [data-k="${n}"]`).hidden = n > 3 + added(); $('park').setAttribute('aria-pressed', options.park > 0); $('park').innerHTML = options.park ? `Parkir <span>tahap </span>${options.park}` : '<span>Perluasan </span>Parkir'; $('isi').hidden = !phaseOn('s'); $('isi').innerHTML = `<span>Dome: </span>${DOME_USE[options.dome]}`; document.querySelector('#views [data-k=dome]').hidden = !phaseOn('s'); controls.autoRotate = state.spin;
 }
 const btn = (box, k, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.dataset.k = k; b.onclick = fn; $(box).append(b); };
 for (const k in VIEWS) btn('views', k, VIEWS[k][0], () => goto(k));
@@ -689,11 +737,14 @@ $('park').onclick = () => {
   options.park = (options.park + 1) % 3; dropRoom(); life.setStage(options.park); refresh();
   if (options.park && state.floor === ALL) { state.view = ''; flyTo([-54, 40, 34], [-22, 0, -8]); }
 };
-$('up').onclick = () => { options.up = !options.up; dropRoom(); refresh(); if (state.view) goto(state.view); };
+/** Lantai 5 berdiri di atas lantai 4: menyalakannya ikut membangun lantai 4, melepas lantai 4 ikut melepas lantai 5. */
+const setUp = n => { options.up = n; dropRoom(); refresh(); if (state.view) goto(state.view); };
+$('up').onclick = () => setUp(options.up ? 0 : 1); $('up5').onclick = () => setUp(options.up > 1 ? 1 : 2);
 $('stt').onclick = () => {
   options.stt = !options.stt; dropRoom(); refresh();
   if (options.stt && state.floor === ALL) goto('dome'); else if (!options.stt && state.view === 'dome') goto('atas');
 };
+$('simulasi').onclick = () => setSim(!sim.on);
 $('isi').onclick = () => { const k = Object.keys(DOME_USE); options.dome = k[(k.indexOf(options.dome) + 1) % k.length]; refresh(); };
 $('walk').onclick = () => inside() && state.floor > 1 ? startWalk(null, state.floor) : startWalk(state.view === 'dome' && phaseOn('s') ? { floor: 1, spawn: [-12.5, -28.9], look: [-12.5, -40] } : state.view === 'parkir' ? { floor: 1, spawn: [10.6, -28.6], look: [10.6, -45] } : { floor: 1, spawn: [0, 25.6], look: [0, 0] }); $('exit').onclick = () => walk.exit(); $('close').onclick = () => { state.room = null; setFloor(ALL); goto('depan'); };
 // Klik (bukan seret) pada bangunan membuka isi lantai tersebut
@@ -708,8 +759,8 @@ canvas.addEventListener('pointerup', e => {
     if (r) { state.room = r.id; panel(); }
     return;
   }
-  hitBox.min.set(-13, 0, -21); hitBox.max.set(13, state.floor < ALL ? state.floor * RISE : 16.5 + (phaseOn('k') ? RISE : 0), 15.5);
-  if (ray.ray.intersectBox(hitBox, hitAt)) openFloor(hitAt.y < Y.deck2 ? 1 : hitAt.y < Y.deck3 ? 2 : hitAt.y < Y.top || !phaseOn('k') ? 3 : 4);
+  hitBox.min.set(-13, 0, -21); hitBox.max.set(13, state.floor < ALL ? state.floor * RISE : 16.5 + added() * RISE, 15.5);
+  if (ray.ray.intersectBox(hitBox, hitAt)) openFloor(hitAt.y < Y.deck2 ? 1 : hitAt.y < Y.deck3 ? 2 : Math.min(3 + added(), 3 + Math.max(0, Math.floor((hitAt.y - Y.top) / RISE) + 1)));
 });
 $('sun').oninput = e => setSun(+e.target.value);
 $('spin').onclick = () => { state.spin = !state.spin; ui(); };
@@ -735,9 +786,10 @@ function frame() {
     controls.target.lerpVectors(fly.t0, fly.t1, k);
     camera.position.setFromSphericalCoords(a.radius + (b.radius - a.radius) * k, a.phi + (b.phi - a.phi) * k, a.theta + d * k).add(controls.target);
     if (fly.t === 1) fly = null; }
+  if (sim.play && state.dream) { sim.clock += dt * .5; if (sim.clock >= 21) { sim.play = false; setSun(21); } else if (sim.clock - state.hour >= .25) setSun(Math.floor(sim.clock * 4) / 4); }
   if (walk.active) walk.update(dt); else { controls.update(); camera.position.y = Math.max(camera.position.y, .8); }
  
-  if (state.life) life.update(dt, { dream: state.dream, on: p => phaseOn(p) && (p !== 'k' || shownFloors() > 3), teras: options.teras, floors: Math.min(4, shownFloors()), night: state.night, open: state.open, player: walk.active && walk.floor === 1 && !walk.onFlight ? walk.pos : null });
+  if (state.life) life.update(dt, { dream: state.dream, on: p => phaseOn(p) && (p !== 'k' || shownFloors() > 3) && (p !== 'l' || shownFloors() > 4), teras: options.teras, floors: Math.min(5, shownFloors(), state.aktif), night: state.night, open: state.open, fill: sim.on && sim.now ? fill : null, player: walk.active && walk.floor === 1 && !walk.onFlight ? walk.pos : null });
   moveSecret(dt); turnNeedle();
   if (dirty) { renderer.shadowMap.needsUpdate = true; dirty--; }
   renderer.render(scene, camera);

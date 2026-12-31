@@ -19,8 +19,8 @@ export function createWalk({ phaseOn, flight, camera, canvas, stick, areas, rise
   const keys = new Set(), pos = { x: 0, z: 0 }, joy = { x: 0, y: 0 };
   let active = false, floor = 1, yaw = 0, pitch = 0, drag = null, room, zone, eye = 0, climb = 0, spin = null, step = null; // step: jarak naik di tangga luar, null = tidak di sana; spin: posisi di tangga putar dalam putaran (0 = lantai 1, terakhir = atap); climb: lantai bawah dari tangga yang sedang dinaiki, 0 = tidak di tangga
 
-  /** Nomor lantai atap: 5 bila lantai 4 dibangun. */
-  const top = () => options.up ? 5 : 4;
+  /** Nomor lantai atap, naik sesuai jumlah lantai tambahan. */
+  const top = () => 4 + options.up;
   const free = (x, z) => {
     const a = areas[floor];
     if (!a.rects.some(r => inRect(r, x, z)) && !a.polys.some(p => inPoly(p, x, z))) return false;
