@@ -15,23 +15,25 @@ const inPoly = (pts, x, z) => {
 const inRect = ([x0, x1, z0, z1], x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
 
 /** areas: { [lantai]: { rects, polys } } = daerah yang boleh dipijak. */
-export function createWalk({ flight, camera, canvas, stick, areas, rise, zoneName, onZone, onExit }) {
+export function createWalk({ phaseOn, flight, camera, canvas, stick, areas, rise, zoneName, onZone, onExit }) {
   const keys = new Set(), pos = { x: 0, z: 0 }, joy = { x: 0, y: 0 };
-  let active = false, floor = 1, yaw = 0, pitch = 0, drag = null, room, zone, eye = 0, climb = 0, spin = null, step = null; // step: jarak naik di tangga luar, null = tidak di sana; spin: posisi di tangga putar dalam putaran (0 = lantai 1, 3 = atap); climb: lantai bawah dari tangga yang sedang dinaiki, 0 = tidak di tangga
+  let active = false, floor = 1, yaw = 0, pitch = 0, drag = null, room, zone, eye = 0, climb = 0, spin = null, step = null; // step: jarak naik di tangga luar, null = tidak di sana; spin: posisi di tangga putar dalam putaran (0 = lantai 1, terakhir = atap); climb: lantai bawah dari tangga yang sedang dinaiki, 0 = tidak di tangga
 
+  /** Nomor lantai atap, naik sesuai jumlah lantai tambahan. */
+  const top = () => 4 + options.up;
   const free = (x, z) => {
     const a = areas[floor];
     if (!a.rects.some(r => inRect(r, x, z)) && !a.polys.some(p => inPoly(p, x, z))) return false;
     if (a.lines?.some(l => segDist(l, x, z) < .42)) return false; // pagar & benteng
     const near = ([x0, x1, z0, z1], x, z) => x > x0 - RADIUS && x < x1 + RADIUS && z > z0 - RADIUS && z < z1 + RADIUS;
     // perabot teras hanya menghalangi bila ditampilkan, dan tidak mengurung pemain yang sedang berdiri di tempatnya
-    return !blockers[floor].some(b => near(b, x, z) && !(b.optional && (!options.teras || near(b, pos.x, pos.z))));
+    return !(floor === top() ? blockers.roof : blockers[floor]).some(b => phaseOn(b.phase) && near(b, x, z) && !(b.optional && (!options.teras || near(b, pos.x, pos.z))));
   };
   /* Tangga U: jalur A (dekat zA) naik menjauhi koridor, jalur B (dekat zB) berbalik ke lantai atas. */
   const onStair = (x, z) => x > STAIR.x0 && x < STAIR.x2 && z > STAIR.zB && z < STAIR.zA;
   function ground() {
     if (step !== null) return flight.height(step);
-    if (spin !== null) return Math.max(0, Math.min(3, spin)) * 4.3;
+    if (spin !== null) return Math.max(0, Math.min(top() - 1, spin)) * 4.3;
     if (!climb) return LEVEL[floor].y + rise(floor, pos.x, pos.z);
     const lo = LEVEL[climb].y, hi = LEVEL[climb + 1].y, part = STAIR.first[climb] / 22, k = pos.z > STAIR.mid ? (pos.x - STAIR.x0) / (STAIR.x1 - STAIR.x0) : (STAIR.x1 - pos.x) / STAIR.run2[climb], t = Math.max(0, Math.min(1, k));
     return lo + (hi - lo) * (pos.z > STAIR.mid ? part * t : part + (1 - part) * t);
@@ -41,12 +43,12 @@ export function createWalk({ flight, camera, canvas, stick, areas, rise, zoneNam
   function moveSpiral(x, z) {
     const from = polar(pos.x, pos.z); let { r, a } = polar(x, z);
     if (spin === null) {
-      if (Math.abs(a) > .5) return;
+      if (Math.abs(a) > SPIRAL.door) return;
       spin = floor - 1 + a / (2 * Math.PI); pos.x = x; pos.z = z; yaw = a - Math.PI / 2; return; // arahkan pandangan ke arah naik
     }
-    if (r > SPIRAL.r - .06 && Math.abs(a) < .5 && Math.abs(spin - Math.round(spin)) < .1 && r - from.r > .6 * Math.hypot(x - pos.x, z - pos.z)) { floor = Math.round(spin) + 1; spin = null; pos.x = SPIRAL.x + Math.sin(a) * (SPIRAL.r + .02); pos.z = SPIRAL.z + Math.cos(a) * (SPIRAL.r + .02); return; }
+    if (r > SPIRAL.r - .06 && Math.abs(a) < SPIRAL.door && Math.abs(spin - Math.round(spin)) < .1 && r - from.r > .6 * Math.hypot(x - pos.x, z - pos.z)) { floor = Math.round(spin) + 1; spin = null; pos.x = SPIRAL.x + Math.sin(a) * (SPIRAL.r + .02); pos.z = SPIRAL.z + Math.cos(a) * (SPIRAL.r + .02); return; }
     const da = Math.atan2(Math.sin(a - from.a), Math.cos(a - from.a)), next = spin + da / (2 * Math.PI);
-    if (Math.abs(da) > .6 || next < -.08 || next > 3.08) return;
+    if (Math.abs(da) > .6 || next < -.08 || next > top() - .92) return;
     r = Math.max(.42, Math.min(SPIRAL.r - .06, r)); spin = next; yaw += da;
     pos.x = SPIRAL.x + Math.sin(a) * r; pos.z = SPIRAL.z + Math.cos(a) * r;
   }
@@ -73,10 +75,10 @@ export function createWalk({ flight, camera, canvas, stick, areas, rise, zoneNam
     if (enterFlight(x, z)) return;
     const near = polar(x, z);
     if (spin !== null || near.r < SPIRAL.r) return moveSpiral(x, z);
-    if (near.r < SPIRAL.r + .5 && Math.abs(near.a) > .5) return; // sirip luar tangga putar
+    if (near.r < SPIRAL.fin + .24 && Math.abs(near.a) > SPIRAL.door) return; // sirip luar tangga putar
     if (onStair(x, z) && !(floor === 1 && !climb && (z < STAIR.mid || x > 6))) { // di lantai 1, bawah jalur B dan bordes adalah lorong ke toilet
       if (x > STAIR.x2 - RADIUS || z < STAIR.zB + .15 || z > STAIR.zA - .15 || (x < STAIR.x1 && Math.abs(z - STAIR.mid) < .12)) return;
-      if (!climb) { const lower = z > STAIR.mid ? floor : floor - 1; if (lower < 1 || lower > 2) return; climb = lower; }
+      if (!climb) { const lower = z > STAIR.mid ? floor : floor - 1; if (lower < 1 || lower > top() - 2) return; climb = lower; }
     } else {
       if (climb) { if (x > STAIR.x0) return; floor = pos.z > STAIR.mid ? climb : climb + 1; climb = 0; }
       if (!free(x, z)) return;
@@ -137,7 +139,7 @@ export function createWalk({ flight, camera, canvas, stick, areas, rise, zoneNam
     }
     eye += (ground() - eye) * Math.min(1, dt * 12); // naik undakan dengan halus
     camera.position.set(pos.x, eye + EYE, pos.z); camera.rotation.set(pitch, yaw, 0);
-    room = climb || spin !== null || step !== null ? null : ROOMS.find(q => q.floor === floor && inRect(q.rect, pos.x, pos.z)) ?? null;
+    room = climb || spin !== null || step !== null ? null : ROOMS.find(q => q.floor === floor && phaseOn(q.phase) && inRect(q.rect, pos.x, pos.z)) ?? null;
     const name = zoneName(room, floor, step !== null ? 'luar' : spin !== null ? 'putar' : climb > 0, pos.x, pos.z);
     if (name !== zone) { zone = name; onZone(name); }
   }

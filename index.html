@@ -25,11 +25,11 @@ input{accent-color:var(--on);height:44px;margin:0;width:100%}
 [hidden]{display:none!important}
 h1{transition:color .3s}.night h1,.night h1 small{color:#f6f3ea;text-shadow:0 0 6px #000a}
 #mode{position:fixed;right:20px;top:16px;background:var(--panel);border-radius:12px;padding:5px;z-index:3}#mode button{flex:none}
-#panel{position:fixed;right:20px;top:84px;width:290px;max-height:calc(100% - 210px);overflow:auto;background:var(--panel);border-radius:14px;padding:16px}
+#panel{position:fixed;right:20px;top:84px;width:290px;max-height:calc(100% - var(--ui,96px) - 114px);overflow:auto;background:var(--panel);border-radius:14px;padding:16px}
 #panel #enter{position:sticky;bottom:0;box-shadow:0 0 0 8px var(--panel)}
 #panel h2{font-size:18px;line-height:1.25;margin:0 36px 6px 0}#panel p{margin:0 0 12px;font-size:15px;color:var(--soft)}
 #rooms{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}#rooms button{font-size:14px;padding:0 10px}
-#enter{width:100%;background:var(--on);color:#fff}#close{position:absolute;right:8px;top:8px;width:44px;padding:0;font-size:20px}
+#sekat{display:grid;gap:6px;margin-bottom:12px}#sekat:empty{display:none}#enter{width:100%;background:var(--on);color:#fff}#close{position:absolute;right:8px;top:8px;width:44px;padding:0;font-size:20px}
 #hud{display:none;position:fixed;left:20px;top:16px;background:var(--panel);border-radius:12px;padding:10px 14px;max-width:calc(100% - 40px)}
 #hud b{display:block;font-weight:650}#hud span{font-size:14px;color:var(--soft)}#exit{margin-top:8px;background:var(--on)}
 #stick{display:none;position:fixed;left:24px;bottom:150px;width:116px;height:116px;border-radius:50%;background:#23241f80;border:2px solid #ffffff55;touch-action:none;place-items:center}
@@ -38,14 +38,35 @@ h1{transition:color .3s}.night h1,.night h1 small{color:#f6f3ea;text-shadow:0 0 
 .walking h1,.walking #views,.walking #mode button:not(#teras),.walking #spin,.walking #walk{display:none}
 .walking #hud{display:block}.walking #floors{display:none}
 @media(pointer:coarse){.walking #stick{display:grid}}
-@media(max-width:600px){h1{font-size:20px}h1 small{font-size:13px}#mode{top:72px;right:auto;left:12px;width:auto}#panel{left:12px;right:12px;top:132px;width:auto;max-height:32%;padding:12px}#panel p{margin-bottom:8px}#rooms{flex-wrap:nowrap;overflow-x:auto;margin-bottom:8px}#rooms button{flex:none}#stick{bottom:170px}.walking #mode{top:auto;left:auto;right:12px;bottom:170px}#ui{gap:6px 12px;padding:10px;width:calc(100% - 24px)}button{padding:0 9px;font-size:14px;min-height:44px}fieldset{width:100%}fieldset button{flex:1}#ui label{flex:1}}
+@media(max-width:600px){h1{font-size:20px}h1 small{font-size:13px}#mode{top:72px;right:auto;left:12px;width:auto}#panel{left:12px;right:12px;top:132px;width:auto;max-height:min(32%,calc(100% - var(--ui,220px) - 212px));padding:12px}#panel p{margin-bottom:8px}#rooms{flex-wrap:nowrap;overflow-x:auto;margin-bottom:8px}#rooms button{flex:none}#stick{bottom:170px}.walking #mode{top:auto;left:auto;right:12px;bottom:170px}#ui{gap:6px 12px;padding:10px;width:calc(100% - 24px)}button{padding:0 9px;font-size:14px;min-height:44px}fieldset{width:100%}fieldset button{flex:1}#ui label{flex:1}}
+@media(max-width:600px){#mode{max-width:calc(100% - 24px);gap:4px;flex-wrap:wrap}#mode button{padding:0 9px;font-size:14px}#mode span{display:none}#panel{top:182px}}
+#arah{position:fixed;left:20px;bottom:calc(var(--ui,96px) + 28px);display:flex;align-items:center;gap:8px;pointer-events:none}#arah svg{width:52px;height:52px;border-radius:50%;background:var(--panel)}
+#lokasi{pointer-events:auto;display:grid;place-items:center;min-height:44px;padding:0 12px;border-radius:8px;background:var(--panel);color:var(--ink);font:500 14px Archivo,system-ui,sans-serif;text-decoration:none}
+@media(max-width:600px){.walking #arah{display:none}}
+/* Enam lantai dan banyak tombol: di layar laptop labelnya diringkas supaya tetap satu baris */
+@media(max-width:1500px){#mode span{display:none}#up::first-letter,#up5::first-letter{text-transform:uppercase}}
+@media(min-width:1100px) and (max-width:1500px){#ui button{padding:0 9px;font-size:14px}#ui{gap:8px 14px}#ui #sun{width:110px}}
+/* Simulasi keramaian */
+#sim{position:fixed;left:20px;top:84px;width:310px;max-height:calc(100% - var(--ui,96px) - 190px);overflow:auto;background:var(--panel);border-radius:14px;padding:14px 16px;z-index:2;font-size:14px}
+#sim h2{font-size:18px;margin:0 36px 8px 0}#sim h3{font-size:14px;font-weight:650;margin:12px 0 4px}#sim p{margin:0 0 8px;color:var(--soft)}#sim .cap{color:var(--ink);font-weight:500;margin:0 0 4px}#sim .foot{font-size:13px;margin:10px 0 0}
+#sim .x{position:absolute;right:6px;top:6px;width:44px;padding:0;font-size:20px}#sim .step{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;margin-bottom:6px}#sim .step button{padding:0;font-size:20px}#sim button:disabled{opacity:.35;cursor:default}
+#sim .fase{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px}#sim .fase button{padding:0;font-size:14px}#sim .plain{list-style:none;padding:0}#sim .plain li{display:grid;grid-template-columns:18px 1fr;padding:2px 0}#sim .plain .off{color:var(--soft)}#sim .chart{display:flex;gap:2px;height:64px;border-bottom:1px solid #ffffff40}#sim .chart button{flex:1;display:flex;align-items:flex-end;min-height:0;height:100%;padding:0;background:none;border-radius:0}#sim .chart i{width:100%;min-height:1px;background:#8f8c7f;border-radius:4px 4px 0 0}#sim .chart button:hover i{background:#c9c6b8}#sim .chart .now i{background:#fff}
+#sim .axis{position:relative;height:18px;font-size:12px;color:var(--soft)}#sim .axis span{position:absolute;translate:-50% 0}#sim .axis span:nth-child(1){left:3.3%}#sim .axis span:nth-child(2){left:36.7%}#sim .axis span:nth-child(3){left:70%}#sim .axis span:nth-child(4){left:96.7%}
+#sim .acts{display:flex;gap:6px;margin:6px 0 10px}#sim .acts button{flex:1;font-size:14px;padding:0 6px}
+#sim .row{display:grid;grid-template-columns:1fr auto 78px;gap:3px 8px;align-items:baseline;padding:4px 0}#sim .row b{font-weight:500;font-variant-numeric:tabular-nums}#sim .row em{font-style:normal;color:var(--soft);white-space:nowrap}#sim .row>i{grid-column:1/-1;height:4px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--s) 28%,transparent)}#sim .row>i i{display:block;height:100%;border-radius:2px;background:var(--s)}
+#sim .l0{--s:#0aac23}#sim .l1{--s:#fbb315}#sim .l2{--s:#dc3c3d}#sim .l2 em{color:var(--ink);font-weight:650}#sim ul{margin:0 0 10px;padding-left:18px}
+@media(max-width:900px){.simulating #panel{display:none}}
+@media(max-width:600px){#sim{left:12px;right:12px;top:182px;width:auto;max-height:max(180px,calc(100% - var(--ui,220px) - 268px))}}
+@media(max-width:600px){#sekat{display:flex;overflow-x:auto}#sekat button{flex:none;font-size:14px}}
 </style></head><body>
 <canvas id="c" tabindex="0" aria-label="Model 3D bangunan. Seret untuk memutar, gulir atau cubit untuk zoom."></canvas>
 <h1>Campus 3D<small>Seret untuk memutar, klik lantai untuk melihat rencana isinya</small></h1>
 <p id="msg">Menyusun model…</p>
-<fieldset id="mode" aria-label="Kondisi bangunan"><button id="life" aria-pressed="true">Aktivitas</button><button id="teras" aria-pressed="true" hidden>Teras</button></fieldset>
-<aside id="panel" hidden><button id="close" aria-label="Tutup isi lantai">×</button><h2 id="ptitle"></h2><p id="pdesc" aria-live="polite"></p><div id="rooms"></div><button id="enter"></button></aside>
+<fieldset id="mode" aria-label="Kondisi bangunan"><button id="life" aria-pressed="true">Aktivitas</button><button id="simulasi" aria-pressed="false" hidden title="Rencana per fase dan simulasi keramaian per jam">Fase<span> &amp; simulasi</span></button><button id="teras" aria-pressed="true" hidden>Teras</button><button id="park" aria-pressed="false" hidden title="Perluasan lahan parkir: tahap 1, tahap 2, atau tanpa perluasan"></button><button id="up" aria-pressed="false" hidden title="Tampilkan rencana penambahan lantai 4"><span>Tambah </span>lantai 4</button><button id="up5" aria-pressed="false" hidden title="Tampilkan rencana lantai 5, tata ruangnya sama dengan lantai 4"><span>Tambah </span>lantai 5</button><button id="stt" aria-pressed="false" hidden title="Tampilkan rencana perluasan lahan ke tingkat sekolah tinggi"><span>Perluasan </span>STT</button><button id="isi" hidden title="Ganti isi dome: olahraga, acara, atau robotika"></button></fieldset>
+<aside id="sim" hidden aria-label="Rencana per fase dan simulasi"></aside>
+<aside id="panel" hidden><button id="close" aria-label="Tutup isi lantai">×</button><h2 id="ptitle"></h2><p id="pdesc" aria-live="polite"></p><div id="rooms"></div><div id="sekat"></div><button id="enter"></button></aside>
 <div id="hud"><b id="where" aria-live="polite"></b><span>WASD atau panah untuk jalan, Shift untuk lari, seret untuk menengok. Ke lantai lain lewat tangga koridor atau tangga luar depan.</span><br><button id="exit">Keluar</button></div>
+<div id="arah"><svg viewBox="-26 -26 52 52" role="img" aria-label="Kompas, jarum merah menunjuk utara"><g id="jarum"><path d="M0-15 5 3H-5Z" fill="#e5483a"/><path d="M0 17 5 3H-5Z" fill="#fff9"/><g transform="translate(0 -19)"><text id="utara" y="3.3" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">U</text></g></g></svg><a id="lokasi" target="_blank" rel="noopener" hidden>Lihat di peta</a></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="ui">
 <fieldset id="views"><legend>Sudut pandang</legend></fieldset>

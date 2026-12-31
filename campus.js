@@ -1,18 +1,23 @@
 // Isi versi "Impian": interior tiap lantai, taman depan, dan lampu.
 // Semua geometri di sini masuk fase 'd' (dream), jadi hanya tampil di mode Impian.
 import * as THREE from 'three';
+import { PARK, PARKING_ROOMS, buildParking } from './parking.js';
+import { FLOOR4_ROOMS, FLOOR5_ROOMS, UPPER_WALL_SIGNS, UPPER_DOOR_SIGNS, buildUpper } from './floor4.js';
+import { QIBLA, heading } from './compass.js';
+import { createRobots } from './robots.js';
+import { PLOT, EXPANSION_ROOMS, buildExpansion } from './expansion.js';
 
 /** Ketinggian lantai jadi & plafon per lantai (meter). */
-export const LEVEL = { 1: { y: .45, top: 3.5 }, 2: { y: 4.3, top: 7.5 }, 3: { y: 8.6, top: 11.7 }, w: { y: 8.84, top: 11.68 }, 4: { y: 12.9, top: 16 } }; // w = sayap belakang lantai 3, sedikit lebih tinggi
+export const LEVEL = { 1: { y: .45, top: 3.5 }, 2: { y: 4.3, top: 7.5 }, 3: { y: 8.6, top: 11.7 }, w: { y: 8.84, top: 11.68 }, 4: { y: 12.9, top: 16 }, 5: { y: 17.2, top: 20.3 }, 6: { y: 21.5, top: 24.6 } }; // w = sayap belakang lantai 3, sedikit lebih tinggi; nomor atap = 4 + options.up
 
 /** rect: [x0, x1, z0, z1]; spawn/look: titik berdiri & arah pandang saat masuk. */
 export const ROOMS = [
   { id: 'lobi', floor: 1, name: 'Lobi', desc: 'Konter layanan mahasiswa ala resepsionis hotel: dua loket berdiri untuk urusan cepat, dua meja duduk untuk konsultasi. Area tunggu di seberangnya.', rect: [-3.4, 3.4, 4.4, 13.2], spawn: [0, 12.6], look: [0, 0] },
   { id: 'pustaka', floor: 1, name: 'Perpustakaan', desc: 'Satu pintu masuk dan keluar dengan gerbang deteksi buku, diawasi meja pustakawan tempat daftar, pinjam, dan kembali. Tas disimpan di loker lobi. Delapan CCTV memantau semua lorong rak dan area fokus. Ada meja bersama untuk membaca dan tutor sebaya, bar panjang ala kafe menghadap taman, menyambung ke koleksi buku dan pustaka digital.', rect: [-11.4, -3.4, 4.4, 11.5], spawn: [-4.1, 7], look: [-11, 8] },
-  { id: 'koleksi', floor: 1, name: 'Koleksi & pustaka digital', desc: 'Bagian perpustakaan: rak buku dan sepuluh komputer dalam satu deret di dinding koridor. Masuk lewat pintu kaca perpustakaan.', rect: [-11.4, -1.5, -3, 4.4], spawn: [-3, 1], look: [-11, 1] },
-  { id: 'fokus', floor: 1, name: 'Area fokus', desc: 'Bagian paling tenang di perpustakaan: 24 meja bersekat, jauh dari lobi dan kafe. Masuk lewat pintu kaca perpustakaan.', rect: [-11.4, -1.5, -9.6, -3], spawn: [-2.6, -7], look: [-9, -7.4] },
+  { id: 'koleksi', floor: 1, name: 'Koleksi & pustaka digital', desc: 'Bagian perpustakaan: rak buku dan sepuluh komputer dalam satu deret di dinding koridor. Masuk lewat pintu kaca perpustakaan.', rect: [-11.4, -1.5, -1.7, 4.4], spawn: [-3, 1], look: [-11, 1] },
+  { id: 'fokus', floor: 1, name: 'Area fokus', desc: 'Bagian paling tenang di perpustakaan: 40 meja bersekat, jauh dari lobi dan kafe. Masuk lewat pintu kaca perpustakaan.', rect: [-11.4, -1.5, -9.6, -1.7], spawn: [-2.6, -7.99], look: [-9, -7.4] },
   { id: 'aula', floor: 1, name: 'Aula mini', desc: 'Seminar, demo karya, dan acara komunitas. 25 kursi lipat dengan meja lengan, bisa disingkirkan kalau butuh lantai kosong.', rect: [1.5, 11.4, -0.6, 4.4], spawn: [2.2, 1], look: [11, 2] },
-  { id: 'kafe', floor: 1, name: 'Kafe kampus', desc: 'Tempat ngopi mahasiswa, terbuka juga untuk warga sekitar. Dapurnya di balik rak gelas: masuk ke belakang bar dari sisi dinding aula, lalu dekati rak di sebelah mesin kopi.', rect: [3.4, 9.2, 4.4, 11.5], spawn: [4.1, 7], look: [9, 7.6] },
+  { id: 'kafe', floor: 1, name: 'Kafe kampus', desc: 'Tempat ngopi mahasiswa, terbuka juga untuk warga sekitar. 22 tempat duduk: dua meja panjang untuk 6 dan 12 orang, ditambah empat kursi tinggi di bar. Dapurnya di balik rak gelas: masuk ke belakang bar dari sisi dinding aula, lalu dekati rak di sebelah mesin kopi.', rect: [3.4, 9.2, 4.4, 11.5], spawn: [4.1, 7], look: [9, 7.6] },
   { id: 'kafe-luar', floor: 1, name: 'Kafe outdoor', desc: 'Kafe di halaman, rata tanpa anak tangga: dari mobil langsung masuk lewat sisi kiri. Enam meja, 21 tempat duduk, dua di antaranya untuk kursi roda. Tersambung ke kafe lewat pintu dan tiga anak tangga.', rect: [3.6, 11.9, 11.7, 17], spawn: [4.5, 16.4], look: [9, 15] },
   { id: 'dapur', floor: 1, name: 'Dapur kafe', desc: 'Dapur satu garis di belakang bar: cuci, siapkan, masak, simpan dingin. Masuknya lewat pintu rahasia di balik rak gelas.', rect: [9.2, 11.4, 4.4, 11.5], spawn: [9.95, 6.85], look: [10.8, 9.5] },
   { id: 'foodcourt', floor: 1, name: 'Food court', desc: 'Sepuluh gerobak bertenda ala angkringan untuk warga sekitar, buka 08.00-21.00. Tidak ada kios bertembok: tiap tutup, tenda dilipat dan dagangan dibawa pulang. Bisa disewa harian, mingguan, bulanan, atau per acara. Ada 48 kursi di meja panjang dan 24 di bangku gerobak.', rect: [-4.4, 12.9, -22.2, -13.4], spawn: [5.6, -14.3], look: [5.6, -20] },
@@ -23,53 +28,52 @@ export const ROOMS = [
   { id: 'pria-1', floor: 1, name: 'Toilet pria', desc: 'Tiga bilik, tiga urinal, dan wastafel. Pintunya di lorong bawah tangga.', rect: [7.87, 11.4, -3, -0.6], spawn: [8.6, -2.3], look: [11, -2.2] },
   { id: 'server', floor: 1, name: 'Ruang server', desc: 'Ruang kecil terkunci di belakang tangga, masuk lewat ruang organisasi.', rect: [9.5, 11.4, -5.2, -3], spawn: [10.4, -4.7], look: [10.4, -3] },
   { id: 'gudang-1', floor: 1, name: 'Gudang', desc: 'Khusus barang milik kampus: alat perawatan, kursi cadangan, dan perlengkapan food court saat libur panjang. Rolling door menghadap jalur parkir supaya mobil barang bisa merapat; pedagang tidak boleh menitip dagangan di sini.', rect: [3.6, 7.7, -32.15, -28.7], spawn: [5.1, -29.5], look: [5.9, -31.6] },
-  { id: 'palang', floor: 1, name: 'Palang parkir', desc: 'Mahasiswa, dosen, dan pedagang tinggal tap kartu. Tamu mengambil tiket saat masuk dan membayar di mesin saat keluar. Letaknya di belakang, jadi antrean tidak sampai ke jalan raya dan mobil yang hanya menurunkan penumpang di depan tidak kena palang.', rect: [-11.5, -4.5, -27.4, -21.4], spawn: [-10.7, -25.1], look: [-6, -25] },
   { id: 'kelas-a', floor: 2, name: 'Kelas A', desc: 'Kelas 25 kursi lipat dengan meja lengan, disusun melengkung menghadap papan. Di sisi balkon depan.', rect: [-9.8, -1.5, 4.4, 9.4], spawn: [-2.2, 6.2], look: [-9, 7] },
   { id: 'kelas-b', floor: 2, name: 'Kelas B', desc: 'Kelas 25 kursi lipat dengan meja lengan, disusun melengkung menghadap papan. Di sisi balkon depan.', rect: [1.5, 9.8, 4.4, 9.4], spawn: [2.2, 6.2], look: [9, 7] },
   { id: 'kelas-c', floor: 2, name: 'Kelas C', desc: 'Kelas 24 kursi lipat dengan meja lengan, tiga baris melengkung dengan lorong tengah. Ada jendela samping.', rect: [-9.8, -1.5, -0.6, 4.4], spawn: [-2.2, .15], look: [-7, .9] },
   { id: 'kelas-d', floor: 2, name: 'Kelas D', desc: 'Kelas 24 kursi lipat dengan meja lengan, tiga baris melengkung dengan lorong tengah. Ada jendela samping.', rect: [1.5, 9.8, -0.6, 4.4], spawn: [2.2, 1], look: [7, 1.5] },
-  { id: 'kelas-e', floor: 2, name: 'Kelas E', desc: 'Kelas 24 kursi lipat dengan meja lengan, tiga baris melengkung dengan lorong tengah. Ada jendela samping.', rect: [-9.8, -1.5, -5.2, -0.6], spawn: [-2.2, -1.35], look: [-7, -2.1] },
-  { id: 'lab-komputer', floor: 2, name: 'Lab komputer', desc: 'Praktik pemrograman, data, dan AI. 25 komputer menempel dinding, area dosen dan papan tulis di ujung.', rect: [-9.8, 0, -9.6, -5.2], spawn: [-1.7, -7.1], look: [-9, -7.4] },
-  { id: 'lab-iot', floor: 2, name: 'Lab IoT & pertanian', desc: 'Sensor dan prototipe alat, langsung diuji di sawah belakang.', rect: [0, 9.8, -9.6, -5.2], spawn: [.75, -6.2], look: [9, -7] },
-  { id: 'dosen', floor: 2, name: 'Ruang dosen', desc: 'Dua belas meja kerja: delapan di dua meja panjang berhadapan yang dipisah sekat pendek, empat menempel dinding. Tiap meja punya laci dorong, dan ada 16 loker di dinding dekat pintu. Tiga meja bundar di dekat pintu dan empat lagi di teras depannya untuk mahasiswa bimbingan. Pantry kopi dan teh ada di ujung teras. Dicapai lewat balkon samping atau tangga putar belakang.', rect: [-11.85, -7.2, -20.7, -11.8], spawn: [-7.9, -14.5], look: [-11.5, -18] },
+  { id: 'lab-komputer-1', floor: 2, name: 'Lab komputer 1', desc: 'Praktik pemrograman, data, dan AI: 25 komputer dalam lima baris menghadap papan. Sekat lipat ke Lab komputer 2 bisa dibuka, jadi satu aula belajar komputer dengan 50 komputer.', rect: [-9.8, -1.5, -5.2, -0.6], spawn: [-2.6, -1.35], look: [-9, -4.6] },
+  { id: 'lab-komputer-2', floor: 2, name: 'Lab komputer 2', desc: 'Pasangan Lab komputer 1, juga 25 komputer dengan pintu sendiri. Dengan sekat tertutup, dua kelompok bisa praktik bersamaan; dengan sekat terbuka, jadi aula untuk pelatihan atau ujian bersama.', rect: [-9.8, -1.5, -9.6, -5.2], spawn: [-2.6, -8.2], look: [-9, -5.8] },
+  { id: 'studio', floor: 2, name: 'Studio kreatif', desc: 'Desain, produksi konten, dan rekaman video kuliah. Pintunya dari koridor belakang.', rect: [1.5, 9.8, -9.6, -5.2], spawn: [2.2, -8.2], look: [9, -7] },
+  { id: 'dosen', floor: 2, name: 'Ruang dosen', desc: 'Lima belas meja kerja, cukup untuk 3 prodi: sepuluh di dua meja panjang berhadapan yang dipisah sekat pendek, lima menempel dinding. Tiap meja punya laci dorong, dan ada 16 loker di dinding dekat pintu. Sofa untuk dosen tamu ada di depan loker, dekat pintu masuk. Bimbingan mahasiswa di luar: tiga meja di balkon belakang dan empat di teras depannya. Pantry kopi dan teh ada di ujung teras. Dicapai lewat balkon belakang atau tangga putar.', rect: [-11.85, -7.2, -20.7, -11.8], spawn: [-7.9, -14.5], look: [-11.5, -18] },
   { id: 'toilet-2', floor: 2, name: 'Toilet wanita', desc: 'Lima bilik dan empat wastafel, pintunya dari koridor.', rect: [1.5, 7, -3, -0.6], spawn: [2, -1.8], look: [7, -1.4] },
   { id: 'pria-2', floor: 2, name: 'Toilet pria', desc: 'Dua bilik, tiga urinal, dan wastafel. Pintunya dari balkon kanan.', rect: [7, 9.8, -3, -0.6], spawn: [9.3, -1.8], look: [7, -1.7] },
-  { id: 'gudang-2', floor: 2, name: 'Gudang alat', desc: 'Alat praktikum, masuk lewat Lab IoT.', rect: [7.9, 9.8, -5.2, -3], spawn: [8.7, -4.6], look: [8.7, -3] },
-  { id: 'kelas-f', floor: 3, name: 'Kelas F', desc: 'Kelas 25 kursi lipat dengan meja lengan, disusun melengkung menghadap papan. Di sisi balkon depan.', rect: [-9.8, -1.5, 4.4, 9.4], spawn: [-2.2, 6.2], look: [-9, 7] },
-  { id: 'kelas-g', floor: 3, name: 'Kelas G', desc: 'Kelas 25 kursi lipat dengan meja lengan, disusun melengkung menghadap papan. Di sisi balkon depan.', rect: [1.5, 9.8, 4.4, 9.4], spawn: [2.2, 6.2], look: [9, 7] },
-  { id: 'kelas-h', floor: 3, name: 'Kelas H', desc: 'Kelas 24 kursi lipat dengan meja lengan, tiga baris melengkung dengan lorong tengah. Ada jendela samping.', rect: [-9.8, -1.5, -0.6, 4.4], spawn: [-2.2, .15], look: [-7, .9] },
-  { id: 'kelas-i', floor: 3, name: 'Kelas I', desc: 'Kelas 24 kursi lipat dengan meja lengan, tiga baris melengkung dengan lorong tengah. Ada jendela samping. Malam hari bisa dipakai tim inkubator usaha.', rect: [1.5, 9.8, -0.6, 4.4], spawn: [2.2, 1], look: [9, 2] },
-  { id: 'kelas-j', floor: 3, name: 'Kelas J', desc: 'Kelas 24 kursi lipat dengan meja lengan, tiga baris melengkung dengan lorong tengah. Ada jendela samping.', rect: [-9.8, -1.5, -5.2, -0.6], spawn: [-2.2, -1.35], look: [-7, -2.1] },
-  { id: 'studio', floor: 3, name: 'Studio kreatif', desc: 'Desain, produksi konten, dan rekaman video kuliah. Di belakang, jauh dari suara jalan.', rect: [-9.8, -1.5, -9.6, -5.2], spawn: [-2.2, -8.2], look: [-9, -7] },
+  { id: 'gudang-2', floor: 2, name: 'Gudang alat', desc: 'Kamera, lampu, dan alat peraga, masuk lewat Studio kreatif.', rect: [7.9, 9.8, -5.2, -3], spawn: [8.7, -4.6], look: [8.7, -3] },
+  { id: 'kelas-e', floor: 3, name: 'Kelas E', desc: 'Kelas 25 kursi lipat dengan meja lengan, disusun melengkung menghadap papan. Di sisi balkon depan.', rect: [-9.8, -1.5, 4.4, 9.4], spawn: [-2.2, 6.2], look: [-9, 7] },
+  { id: 'kelas-f', floor: 3, name: 'Kelas F', desc: 'Kelas 25 kursi lipat dengan meja lengan, disusun melengkung menghadap papan. Di sisi balkon depan.', rect: [1.5, 9.8, 4.4, 9.4], spawn: [2.2, 6.2], look: [9, 7] },
+  { id: 'kelas-g', floor: 3, name: 'Kelas G', desc: 'Kelas 24 kursi lipat dengan meja lengan, tiga baris melengkung dengan lorong tengah. Ada jendela samping.', rect: [-9.8, -1.5, -0.6, 4.4], spawn: [-2.2, .15], look: [-7, .9] },
+  { id: 'kelas-h', floor: 3, name: 'Kelas H', desc: 'Kelas 24 kursi lipat dengan meja lengan, tiga baris melengkung dengan lorong tengah. Ada jendela samping. Malam hari bisa dipakai tim inkubator usaha.', rect: [1.5, 9.8, -0.6, 4.4], spawn: [2.2, 1], look: [9, 2] },
+  { id: 'lab-iot', floor: 3, name: 'Lab IoT & robotika', desc: 'Merakit dan memprogram robot, sensor, dan alat IoT. Lima meja bundar untuk kerja kelompok, masing-masing 5 orang. Printer 3D dan lengan robot di meja mesin belakang, komponen dan alat di rak sepanjang dinding.', rect: [-9.8, -1.5, -9.6, -0.6], spawn: [-2.4, -1.35], look: [-7, -6] },
   { id: 'administrasi', floor: 3, name: 'Ketua & administrasi', desc: 'Ruang ketua sekolah tinggi, bersebelahan dengan staf akademik dan keuangan.', rect: [1.5, 9.8, -9.6, -5.2], spawn: [2.2, -8.2], look: [9, -7] },
   { id: 'mentoring', floor: 3, name: 'Ruang rapat & mentoring', desc: 'Rapat, bimbingan, dan diskusi kelompok menghadap taman. Di depannya ada teras tenang: sofa untuk tamu yang menunggu dan tiga meja bundar. Monitor besar di ujung meja.', rect: [-11.85, -6.2, -20.6, -12.4], spawn: [-6.9, -16.5], look: [-9.4, -20.5] },
   { id: 'toilet-3', floor: 3, name: 'Toilet bersama', desc: 'Satu ruang untuk semua dengan bilik tertutup penuh: dua pria, dua wanita, dan empat wastafel bersama.', rect: [1.5, 7.8, -3, -0.6], spawn: [2.1, -1.5], look: [7, -1.6] },
   { id: 'toilet-ketua', floor: 3, name: 'Toilet ketua', desc: 'Khusus ketua, masuk dari ruang ketua lewat gudang arsip.', rect: [7.8, 9.8, -3, -0.6], spawn: [8.8, -2.5], look: [8.7, -0.6] },
+  ...EXPANSION_ROOMS, ...PARKING_ROOMS, ...FLOOR4_ROOMS, ...FLOOR5_ROOMS,
   { id: 'gudang-3', floor: 3, name: 'Gudang arsip', desc: 'Arsip akademik dan keuangan, masuk lewat ruang ketua.', rect: [7.9, 9.8, -5.2, -3], spawn: [8.7, -4.6], look: [8.7, -3] },
 ];
 
 /** Tangga dalam (meter): x0 kaki, x1 awal bordes, x2 dinding ujung; zA..mid jalur naik, mid..zB jalur balik. */
-export const STAIR = { x0: 2.7, x1: 6.6, x2: 7.7, zA: -3.05, mid: -4.1, zB: -5.15, first: { 1: 14, 2: 11 }, run2: { 1: 2.24, 2: 3.9 } }; // first: jumlah anak tangga jalur A dari 22; run2: panjang jalur B
+export const STAIR = { x0: 2.7, x1: 6.6, x2: 7.7, zA: -3.05, mid: -4.1, zB: -5.15, first: { 1: 14, 2: 11, 3: 11, 4: 11 }, run2: { 1: 2.24, 2: 3.9, 3: 3.9, 4: 3.9 } }; // first: jumlah anak tangga jalur A dari 22; run2: panjang jalur B
 
 const BACK = Math.PI, RIGHT = Math.PI / 2;
 /** Papan nama besar yang menempel di dinding luar: [id, x, y, z, arah hadap (rad), tinggi papan]. */
 const WALL_SIGNS = [
   ['pustaka', -5.2, 2.95, 11.565, 0, .5], ['kafe', 5.2, 2.95, 11.565, 0, .5],
   ['server', 10.4, 3, -5.29, BACK, .2], ['wudu', -9.5, 2.75, -11.7, 0, .3], ['pria-1', 8.6, 2.52, -4.12, BACK, .2], ['toilet-1', 7.15, 2.52, -4.12, BACK, .2], ['organisasi', 6.4, 2.95, -9.665, BACK, .5], ['musala', -10.4, 2.6, -21.215, BACK, .5], ['musala', -7.135, 2.95, -17.5, RIGHT, .5],
-  ['kelas-a', -5.6, 6.7, 9.465, 0, .5], ['kelas-b', 5.6, 6.7, 9.465, 0, .5], ['lab-komputer', -5.6, 6.7, -9.665, BACK, .5], ['lab-iot', 5.6, 6.7, -9.665, BACK, .5],
+  ['kelas-a', -5.6, 6.7, 9.465, 0, .5], ['kelas-b', 5.6, 6.7, 9.465, 0, .5], ['lab-komputer-2', -5.6, 6.7, -9.665, BACK, .5], ['studio', 5.6, 6.7, -9.665, BACK, .5],
   ['dosen', -10.25, 6.2, -21.045, BACK, .46], ['dosen', -7.135, 6.7, -17.5, RIGHT, .5],
-  ['kelas-f', -5.6, 11, 9.465, 0, .5], ['kelas-g', 5.6, 11, 9.465, 0, .5], ['studio', -5.6, 11, -9.665, BACK, .5], ['administrasi', 5.6, 11, -9.665, BACK, .5],
+  ['kelas-e', -5.6, 11, 9.465, 0, .5], ['kelas-f', 5.6, 11, 9.465, 0, .5], ['lab-iot', -5.6, 11, -9.665, BACK, .5], ['administrasi', 5.6, 11, -9.665, BACK, .5],
   ['mentoring', -9, 11.1, -20.665, BACK, .5], ['mentoring', -6.12, 11.41, -16.5, RIGHT, .36],
 ];
 // Papan di atas pintu: sisi kanan koridor
-for (const [f, room] of [[1, 'organisasi'], [3, 'administrasi']]) { const y = LEVEL[f].y + 2.58; WALL_SIGNS.push([room, 1.415, y, -8.25, -RIGHT, .2]); }
-WALL_SIGNS.push(['lab-komputer', -.78, 6.83, -5.115, 0, .17], ['lab-iot', .78, 6.83, -5.115, 0, .17]); // di atas dua pintu ujung koridor lantai 2
+for (const [f, room] of [[1, 'organisasi'], [2, 'studio'], [3, 'administrasi']]) { const y = LEVEL[f].y + 2.58; WALL_SIGNS.push([room, 1.415, y, -8.25, -RIGHT, .2]); }
 WALL_SIGNS.push(['gudang-2', 8.7, 6.95, -5.29, BACK, .2], ['gudang-3', 8.7, 11.25, -5.29, BACK, .2], ['toilet-ketua', 8.7, 11.2, -3.09, BACK, .2]);
+WALL_SIGNS.push(...UPPER_WALL_SIGNS);
 /** Papan di samping pintu, setinggi mata: [id, lantai (kunci LEVEL), x pintu, z pintu, arah hadap]. */
 const DOOR_SIGNS = [
   ['lobi', 1, 0, 13.265, 0], ['pustaka', 1, -3.335, 7, RIGHT, -1], ['kafe', 1, 3.335, 7, -RIGHT], ['aula', 1, 1.415, 1, -RIGHT], ['musala', 1, -7.135, -14.5, RIGHT],
-  ['kelas-a', 2, -1.415, 6.2, RIGHT], ['kelas-b', 2, 1.415, 6.2, -RIGHT], ['kelas-c', 2, -1.415, .15, RIGHT], ['kelas-d', 2, 1.415, 1, -RIGHT], ['kelas-e', 2, -1.415, -1.35, RIGHT, -1], ['toilet-2', 2, 1.415, -1.8, -RIGHT], ['pria-2', 2, 9.885, -1.8, RIGHT], ['dosen', 2, -7.135, -14.5, RIGHT],
-  ['kelas-f', 3, -1.415, 6.2, RIGHT], ['kelas-g', 3, 1.415, 6.2, -RIGHT], ['kelas-h', 3, -1.415, .15, RIGHT], ['kelas-i', 3, 1.415, 1, -RIGHT], ['kelas-j', 3, -1.415, -1.35, RIGHT, -1], ['toilet-3', 3, 1.415, -1.8, -RIGHT], ['studio', 3, -1.415, -8.2, RIGHT],
+  ['kelas-a', 2, -1.415, 6.2, RIGHT], ['kelas-b', 2, 1.415, 6.2, -RIGHT], ['kelas-c', 2, -1.415, .15, RIGHT], ['kelas-d', 2, 1.415, .15, -RIGHT], ['lab-komputer-1', 2, -1.415, -1.35, RIGHT, -1], ['lab-komputer-2', 2, -1.415, -8.2, RIGHT], ['toilet-2', 2, 1.415, -1.8, -RIGHT], ['pria-2', 2, 9.885, -1.8, RIGHT], ['dosen', 2, -7.135, -14.5, RIGHT],
+  ['kelas-e', 3, -1.415, 6.2, RIGHT], ['kelas-f', 3, 1.415, 6.2, -RIGHT], ['kelas-g', 3, -1.415, .15, RIGHT], ['kelas-h', 3, 1.415, .15, -RIGHT], ['lab-iot', 3, -1.415, -1.35, RIGHT, -1], ['toilet-3', 3, 1.415, -1.8, -RIGHT], ['lab-iot', 3, -1.415, -8.2, RIGHT], ...UPPER_DOOR_SIGNS,
 ];
 
 /** Ramp kursi roda 1:10 di kiri tangga depan (meter): x0 di bordes teras lobi, x1 di halaman. `edge`/`front` = batas bordes. */
@@ -80,8 +84,8 @@ export const BARRIER = { z: -24.9, in: -6.7, out: -7.3, x0: -9.6, x1: -4.4 };
 export const CAFE_STEP = { x0: 5.85, x1: 7.15, z0: 11.5, z1: 12.2, z2: 13.1 };
 /** Pintu rahasia dari bar kafe ke dapur: bukaan z0..z1 di sekat x = wall, tersamar sebagai rak gelas di x. */
 export const SECRET = { x: 8.95, wall: 9.2, z0: 6.3, z1: 7.4 };
-/** Tangga putar baja di luar sudut belakang: pusat dan radius injakan. */
-export const SPIRAL = { x: 10.6, z: -15.75, r: 1.1 };
+/** Tangga putar baja di luar sudut belakang, jalur utama ke food court: diameter injakan 3,2 m, lebar bersih ± 1,3 m supaya dua orang bisa papasan. r = batas pijakan orang, rail = pegangan, tread = tepi injakan, fin = sirip luar, door = setengah bukaan (rad). */
+export const SPIRAL = { x: 10.5, z: -15.55, r: 1.5, rail: 1.55, tread: 1.6, fin: 1.72, door: .4 };
 
 /* Batas tanah dari citra satelit (meter, bisa meleset ± 1-2 m). ALLEY = tepi gang samping; di samping gedung gang menempel ke dinding (foto Street View). */
 export const ALLEY = [[12.05, -11.9], [13.3, -19.7], [16.3, -25.1], [18.6, -32], [20.1, -40.4], [18.8, -44.1], [16.1, -51.5], [14.4, -54.8], [9, -66], [2, -80]];
@@ -92,12 +96,21 @@ export const LOT = [...ALLEY.slice(0, 8), [1.8, -58.7], [0, -44.4], [1.8, -37.6]
 export const YARD = [[12.05, 27.72], [12.05, -11.9], ...LOT.slice(1, 14), [-18.2, 27.72]];
 
 /** Isi yang bisa ditampilkan atau dihilangkan pengguna. */
-export const options = { teras: true };
+export const options = { teras: true, stt: false, dome: 'b', park: 0, up: 0, folds: {} }; // stt = lahan diperluas; dome = fase isi dome: 'b' olahraga, 'e' acara, 'r' robotika; park = tahap perluasan parkir 0..2; up = jumlah lantai tambahan 0..2; folds = sekat yang sedang dibuka, per id FOLDS
 
-export const FLOOR_TITLE = { 1: 'Lantai 1: ruang publik', 2: 'Lantai 2: kelas & lab', 3: 'Lantai 3: kelas & studio' };
+export const FLOOR_TITLE = { 1: 'Lantai 1: ruang publik', 2: 'Lantai 2: kelas, lab komputer & studio', 3: 'Lantai 3: kelas & lab IoT', 4: 'Lantai 4: lab, kelas & riset', 5: 'Lantai 5: lab, kelas & riset' };
+
+/** Sekat lipat antar ruang: shut / open = fase saat tertutup / terbuka; side = sisi gedung (-1 kiri, 1 kanan). */
+export const AISLE = 5.65; // lorong tengah kelas gabungan, segaris dengan pintu kaca ke teras depan
+export const FOLDS = [
+  { id: 'lab', floor: 2, side: -1, z: -5.2, rooms: ['lab-komputer-1', 'lab-komputer-2'], shut: 'w', open: 'y' },
+  ...[[2, -1, 'kelas-a', 'kelas-c'], [2, 1, 'kelas-b', 'kelas-d'], [3, -1, 'kelas-e', 'kelas-g'], [3, 1, 'kelas-f', 'kelas-h'], [4, 1, 'kelas-j', 'kelas-k'], [5, 1, 'kelas-m', 'kelas-n']]
+    .map(([floor, side, ...rooms], i) => ({ id: rooms.join(), floor, side, z: 4.4, rooms, shut: 'ABCDEF'[i], open: 'GHIJKL'[i] })),
+];
+for (const { id, rooms } of FOLDS) if (id !== 'lab') rooms.forEach((r, i) => { const room = ROOMS.find(q => q.id === r); const side = Math.sign(room.spawn[0]); room.spawn = i ? [side * 1.9, .15] : [side * AISLE, 9]; room.desc += ` Sekat lipat ke ${ROOMS.find(q => q.id === rooms[1 - i]).name} bisa dibuka, jadi satu kelas besar untuk 100 orang.${i ? '' : ' Pintu kaca di belakang langsung ke teras depan.'}`; });
 
 /** Kotak penghalang per lantai untuk mode jalan: [x0, x1, z0, z1]. */
-export const blockers = { 1: [], 2: [], 3: [], 4: [[9.5, 11, -12.9, -9.1]] };
+export const blockers = { 1: [], 2: [], 3: [], 4: [], 5: [], roof: [[9.5, 11, -12.9, -9.1]] };
 blockers.w = blockers[3];
 
 /** Pagar lantai 3 (koordinat denah asli): sayap belakang, lalu sisi kanan dan belakang. Dipakai juga sebagai penghalang di mode jalan. */
@@ -155,8 +168,10 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const px = x + sx * (w / 2 - .06), pz = z + sz * (d / 2 - .06); box(px - .025, px + .025, y, y + h - .05, pz - .025, pz + .025, c.dark); }
     block(f, x - w / 2, x + w / 2, z - d / 2, z + d / 2);
   }
+  c.blade = M({ color: '#dfe6e8', transparent: true, opacity: .45, depthWrite: false });
+  const bots = createRobots({ add, T, c });
   /** dir: arah hadap kursi, 0:+x 1:-x 2:+z 3:-z. */
-  const seats = [], freeSlots = []; // dipakai life.js: kursi yang bisa diduduki dan petak motor kosong
+  const seats = [], freeSlots = [], crowd = []; // dipakai life.js: kursi yang bisa diduduki dan petak motor kosong
   function chair(f, x, z, dir, m = c.fabric2) {
     seats.push([typeof f === 'number' ? f : 3, x, z, dir, LEVEL[f].y]);
     const y = LEVEL[f].y, s = .21, k = .04;
@@ -222,7 +237,7 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
       box(a + dx / 2 - .015, a + dx / 2 + .015, t, t + .9, mid - .015, mid + .015, c.steel); box(a, a + dx, t + .88, t + .95, mid - .03, mid + .03, c.oak);
     } };
     flight(y0, nA, x0, x1, mid + .04, zA, true); flight(yM, 22 - nA, x1 - run2[f], x1, zB, mid - .04, false);
-    box(x1, f === 1 ? 9.38 : 9.73, yM - .25, yM, -5.13, -3.07, c.tile); // bordes menerus sampai dinding ujung (lt 1: ruang server, lt 2: dinding luar) supaya tidak ada celah
+    box(x1, f === 1 ? 9.38 : f === 2 ? 9.73 : x2 + .05, yM - .25, yM, -5.13, -3.07, c.tile); // bordes menerus sampai dinding ujung (lt 1: ruang server, lt 2: dinding luar) supaya tidak ada celah
     if (x1 - run2[f] > x0 + .1) { const e = x1 - run2[f]; box(x0, e, y2 - .22, y2 + .02, zB, mid - .04, c.tile); box(x0, e, y2 + .88, y2 + .95, mid - .03, mid + .03, c.oak); for (let x = x0 + .1; x < e; x += .3) box(x - .015, x + .015, y2, y2 + .9, mid - .015, mid + .015, c.steel); }
   }
   function toilets(f) { // wanita dari koridor, pria dari balkon kanan; pipa segaris dengan toilet lantai 1
@@ -237,14 +252,14 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     box(9.05, 9.6, y + .72, y + .78, -1.1, -.67, c.dark); box(9.1, 9.55, y + 1.15, y + 1.95, -.68, -.66, c.steel); block(f, 9.05, 9.6, -1.05, -.6); sink(9.32);
     for (const x of [3.6, 5.8, 8.4]) panelLight(f, x, -1.5);
   }
-  function toiletShared() { // lantai 3: satu pintu, bilik tertutup penuh dan ditandai per pintu; ujung kanan toilet ketua
-    const y = LEVEL[3].y, wc = (x, z, s) => { cyl(x, y, y + .4, z, .17, .2, c.board, 12); box(x - .22, x + .22, y + .4, y + .8, Math.min(z + s * .27, z + s * .48), Math.max(z + s * .27, z + s * .48), c.board); }, sink = x => cyl(x, y + .78, y + .88, -.9, .1, .2, c.board, 14);
-    wall(3, 'z', 7.8, -3, -.6);
+  function toiletShared(f) { // lantai 3 & 4: satu pintu, bilik tertutup penuh dan ditandai per pintu; ujung kanan toilet ketua (lt 3) atau dosen (lt 4)
+    const y = LEVEL[f].y, wc = (x, z, s) => { cyl(x, y, y + .4, z, .17, .2, c.board, 12); box(x - .22, x + .22, y + .4, y + .8, Math.min(z + s * .27, z + s * .48), Math.max(z + s * .27, z + s * .48), c.board); }, sink = x => cyl(x, y + .78, y + .88, -.9, .1, .2, c.board, 14);
+    wall(f, 'z', 7.8, -3, -.6);
     for (let i = 0; i < 4; i++) { const x = 2.85 + i * 1.2; box(x - .04, x + .04, y, y + 2.5, -2.93, -1.8, c.wall); box(x + .04, x + 1.16, y + 2.15, y + 2.5, -1.84, -1.78, c.wall); box(x + .16, x + 1.04, y + .03, y + 2.15, -1.84, -1.78, i < 2 ? c.fabric2 : c.fabric); for (const [a, b] of [[x + .04, x + .16], [x + 1.04, x + 1.16]]) box(a, b, y, y + 2.15, -1.84, -1.78, c.wall); box(x + .92, x + .96, y + 1, y + 1.12, -1.78, -1.74, c.steel); wc(x + .6, -2.42, -1); }
-    box(7.61, 7.73, y, y + 2.5, -2.93, -1.78, c.wall); block(3, 2.81, 7.8, -3, -1.76);
-    box(3.6, 7.2, y + .72, y + .78, -1.15, -.67, c.dark); box(3.7, 7.1, y + 1.15, y + 1.95, -.68, -.66, c.steel); block(3, 3.6, 7.2, -1.1, -.6); for (const x of [4.1, 5, 5.9, 6.8]) sink(x);
-    wc(8.35, -1.15, 1); block(3, 8.1, 8.6, -1.4, -.6); box(9.1, 9.7, y + .72, y + .78, -1.15, -.67, c.dark); box(9.15, 9.65, y + 1.15, y + 1.95, -.68, -.66, c.steel); block(3, 9.1, 9.73, -1.1, -.6); sink(9.4);
-    for (const x of [3.6, 6.2, 8.8]) panelLight(3, x, -1.4);
+    box(7.61, 7.73, y, y + 2.5, -2.93, -1.78, c.wall); block(f, 2.81, 7.8, -3, -1.76);
+    box(3.6, 7.2, y + .72, y + .78, -1.15, -.67, c.dark); box(3.7, 7.1, y + 1.15, y + 1.95, -.68, -.66, c.steel); block(f, 3.6, 7.2, -1.1, -.6); for (const x of [4.1, 5, 5.9, 6.8]) sink(x);
+    wc(8.35, -1.15, 1); block(f, 8.1, 8.6, -1.4, -.6); box(9.1, 9.7, y + .72, y + .78, -1.15, -.67, c.dark); box(9.15, 9.65, y + 1.15, y + 1.95, -.68, -.66, c.steel); block(f, 9.1, 9.73, -1.1, -.6); sink(9.4);
+    for (const x of [3.6, 6.2, 8.8]) panelLight(f, x, -1.4);
   }
   /** Deret n meja bersekat mulai dari x0; z = dinding/sekat belakang meja, s = 1 duduk di sisi +z, -1 di sisi -z. */
   function carrels(f, x0, z, n, s = 1) {
@@ -272,28 +287,21 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     for (const d of rows) for (const u of us) { const k = u * u / (2 * R) - d; tabletChair(f, x + fx * k + fz * u, z + fz * k - fx * u, face - Math.asin(u / R)); }
   }
   const FIVE = [-1.48, -.74, 0, .74, 1.48], SPLIT = [-3, -2.26, -1.52, -.78, .78, 1.52, 2.26, 3]; // SPLIT: 4 + 4 dengan lorong tengah
+  const sideRows = (f, s) => { table(f, s * 8.7, 8.6, .6, 1.2); arcRows(f, s * 9.8, 6.9, s * Math.PI / 2, [2.5, 3.58, 4.66, 5.74, 6.82], FIVE, 5); };
   /** Kelas dengan papan di dinding luar; s = -1 sisi kiri, 1 sisi kanan. */
-  function classSide(f, s) {
-    wallScreen(f, s * 9.68, 6.9, 3, -s); table(f, s * 8.7, 8.6, .6, 1.2);
-    arcRows(f, s * 9.8, 6.9, s * Math.PI / 2, [2.5, 3.58, 4.66, 5.74, 6.82], FIVE, 5);
+  function classSide(f, s, chairs = true) { // chairs = false: kursinya diatur oleh sekat lipat (lihat FOLDS)
+    wallScreen(f, s * 9.68, 6.9, 3, -s); if (chairs) sideRows(f, s);
     for (const x of [3.8, 7]) panelLight(f, s * x, 6.9);
   }
-  /** Kelas dengan papan di dinding belakang (z = -.6). */
+  /** Kelas dengan papan di dinding belakang (z = -.6); kursinya diatur oleh sekat lipat (lihat FOLDS). */
   function classBack(f, s) {
     boardZ(f, -.48, s * 5.9, 3, 1);
-    arcRows(f, s * 5.9, -.6, Math.PI, [2.2, 3.25, 4.3], SPLIT, 9);
     for (const x of [3.8, 7]) panelLight(f, s * x, 2);
-  }
-  /** Kelas kiri tengah, cermin kelas di depannya: papan di dinding yang sama (z = -.6), plus meja dosen untuk keduanya. Kedalaman 4,6 m jadi baris sedikit lebih rapat. */
-  function classMirror(f) {
-    boardZ(f, -.72, -5.9, 3, -1);
-    arcRows(f, -5.9, -.6, 0, [2.1, 3.1, 4.1], SPLIT, 9);
-    for (const x of [-3.8, -7]) panelLight(f, x, -3.2);
-    for (const z of [-.08, -1.12]) { table(f, -8.6, z, .5, .8); chair(f, -9.1, z, 0, c.fabric); }
+    if (s < 0) { table(f, -8.6, -.08, .5, .8); chair(f, -9.1, -.08, 0, c.fabric); } // meja dosen
   }
   /** Laci dorong beroda di kolong meja ruang dosen; s = arah muka laci (-1/+1 sepanjang x). */
-  function pedestal(x, z, s) {
-    const y = LEVEL[2].y; box(x - .23, x + .23, y + .09, y + .62, z - .2, z + .2, c.board);
+  function pedestal(f, x, z, s) {
+    const y = LEVEL[f].y; box(x - .23, x + .23, y + .09, y + .62, z - .2, z + .2, c.board);
     for (const a of [-.18, .18]) for (const b of [-.15, .15]) cyl(x + a, y + .02, y + .09, z + b, .03, .03, c.dark, 8);
     const f0 = x + s * .23, face = (d, y0, y1, b, m) => box(Math.min(f0, f0 + s * d), Math.max(f0, f0 + s * d), y0, y1, z - b, z + b, m);
     for (const [a, b] of [[.11, .25], [.265, .405], [.42, .6]]) { face(.015, y + a, y + b, .185, c.steel); face(.03, y + b - .045, y + b - .025, .08, c.dark); }
@@ -372,15 +380,21 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     // Loker tas di lobi, di luar pintu perpustakaan
     box(-3.32, -2.92, .45, 1.7, 4.55, 6.15, c.oak); block(1, -3.33, -2.9, 4.55, 6.15);
     for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { const z = 4.58 + i * .39, y = .49 + j * .4; box(-2.92, -2.9, y, y + .37, z, z + .36, (i + j) % 3 ? c.accent : c.fabric); box(-2.9, -2.88, y + .16, y + .22, z + .29, z + .32, c.steel); }
-    // Area fokus: satu deret di dinding belakang, dua deret saling membelakangi sekat di kiri dan kanan pilar
+    // Area fokus: satu deret di dinding belakang (10) dan dua deret berhadapan dengan sekat di tengah (8 + 8 dan 7 + 7); lorong 0,8 m. Kepala deret diatur supaya pilar jatuh di antara dua kursi.
     carrels(1, -11.28, -9.53, 10);
-    for (const [x, n] of [[-10.78, 4], [-6.7, 3]]) { for (const s of [1, -1]) carrels(1, x, -5.2 + s * .02, n, s); box(x, x + n * .92, .45, 1.9, -5.22, -5.18, c.accent); block(1, x, x + n * .92, -5.22, -5.18); }
-    shelf(1, -11.1, -8, -4.2, 1);
+    for (const [z, n] of [[-6.43, 8], [-3.31, 7]]) { for (const s of [1, -1]) carrels(1, -10.58, z + s * .02, n, s); box(-10.58, -10.58 + n * .92, .45, 1.9, z - .02, z + .02, c.accent); block(1, -10.58, -10.58 + n * .92, z - .02, z + .02); }
+    shelf(1, -1.74, -8.1, -5.3, -1); // rak di dinding koridor
     for (const x of [-9.5, -6]) for (const z of [-4, -7.4]) panelLight(1, x, z); panelLight(1, -3, -7.4);
     // Kafe: bar, lalu rak gelas; satu bagian rak adalah pintu rahasia ke dapur (lihat secret)
     box(7.2, 7.8, .45, 1.5, 5.4, 10.4, c.oak); box(7.1, 7.9, 1.5, 1.56, 5.3, 10.5, c.dark); block(1, 7.1, 7.9, 5.3, 10.5);
     box(7.4, 7.8, 1.56, 2, 7.6, 8.3, c.steel); shelf(1, SECRET.x, 5.6, SECRET.z0, -1, false); shelf(1, SECRET.x, SECRET.z1, 10.2, -1, false); for (const z of [6, 7.9, 9.8]) pendant(1, 7.4, z);
-    for (const [x, z] of [[5.5, 5.6], [5.6, 8.6], [4.95, 10.4]]) { cyl(x, .45, 1.17, z, .05, .05, c.dark, 8); cyl(x, 1.17, 1.21, z, .42, .42, c.oak, 20); block(1, x - .3, x + .3, z - .3, z + .3); chair(1, x - .65, z, 0, c.fabric); chair(1, x + .65, z, 1, c.fabric); }
+    // Dua meja panjang untuk 6 dan 12 orang; celah di antaranya jalur dari pintu lobi ke bar. Empat kursi tinggi di depan bar.
+    for (const [z0, n] of [[4.56, 3], [7.74, 6]]) {
+      const L = n * .59, zc = z0 + L / 2; table(1, 4.75, zc, .7, L); box(4.72, 4.78, 1.19, 1.2, z0 + .2, z0 + L - .2, c.dark); // jalur colokan di tengah meja
+      for (let i = 0; i < n; i++) { const z = z0 + (i + .5) * .59; chair(1, 4.21, z, 0, c.fabric); chair(1, 5.29, z, 1, c.fabric2); }
+      for (let i = 0; i < n / 3; i++) pendant(1, 4.75, z0 + L * (i + .5) / (n / 3));
+    }
+    for (const z of [8.65, 9.2, 9.75, 10.3]) stool(1, 6.82, z, 0);
     // Dapur kafe di sepanjang dinding sisi gang, satu garis: cuci, siapkan, masak, kulkas, bahan kering
     {
       const { wall: w, z0: s0, z1: s1 } = SECRET, inox = M({ color: '#c3c9cb', roughness: .28, metalness: .65 });
@@ -399,8 +413,8 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
       seats.push([1, 10.3, 8.9, 0, .45, false, true, true], [1, 8.35, 8.9, 1, .45, false, true, true]); // juru masak dan barista
     }
     // Koleksi buku: empat deret rak ganda, lorong melintang di tengah; rak terdekat dipendekkan supaya jalan ke komputer lega
-    shelf(1, -11.1, -2.9, 3.9, 1);
-    for (const x of [-9.7, -7.9, -6.1, -4.3]) for (const [z0, z1] of [[-2.9, -.1], [1.8, x > -5 ? 2.7 : 3.6]]) for (const o of [-1, 1]) shelf(1, x + o * .17, z0, z1, o);
+    shelf(1, -11.1, -1.3, 3.9, 1);
+    for (const x of [-9.7, -7.9, -6.1, -4.3]) for (const [z0, z1] of [[-1.3, .5], [1.8, x > -5 ? 2.7 : 3.6]]) for (const o of [-1, 1]) shelf(1, x + o * .17, z0, z1, o);
     for (const x of [-10.4, -8.8, -7, -5.2]) for (const z of [-1.5, .9, 2.7]) panelLight(1, x, z);
     for (const [z0, n] of [[-4.36, 10]]) { table(1, -1.88, z0 + (n - 1) * .44, .6, n * .88); for (let i = 0; i < n; i++) { monitor(1, -1.8, z0 + i * .88, 1); chair(1, -2.5, z0 + i * .88, 0); } } // pustaka digital
     // Aula mini
@@ -417,8 +431,19 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     // Ruang organisasi
     table(1, 5.4, -7.4, 2.6, 1.2); for (const x of [4.5, 5.4, 6.3]) { chair(1, x, -8.25, 2, c.fabric); chair(1, x, -6.55, 3, c.fabric); } box(10.35, 11.2, .85, 1.05, -9.2, -7.3, c.board); box(10.45, 11.1, .5, .85, -9.1, -7.4, c.steel); block(1, 10.35, 11.2, -9.2, -7.3); wallScreen(1, 11.3, -8.2, .8, -1, c.accent); shelf(1, 8.4, -7, -5.4, -1); boardZ(1, -5.32, 5.4, 2.6, -1); panelLight(1, 5.4, -7.4); panelLight(1, 9.5, -7.4);
     // Musala
-    wing(1); box(-11.7, -8.4, .45, .47, -20.5, -12.1, c.rug); for (const x of [-10.6, -9.5, -8.5]) box(x, x + .05, .47, .475, -20.4, -12.2, c.lamp); // saf menghadap barat (+x), perkiraan
+    wing(1); box(-11.7, -8.4, .45, .47, -20.5, -12.1, c.rug); saf(-11.7, -8.4, -20.5, -12.1);
   });
+  /** Garis saf di atas karpet, tegak lurus arah kiblat; tiap garis dipotong tepat di tepi karpet. */
+  function saf(x0, x1, z0, z1) {
+    const [qx, qz] = heading(QIBLA), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, yaw = Math.atan2(qx, qz);
+    for (let d = -6; d <= 6; d += 1.2) { // titik pada garis: pusat + kiblat * d + t * (qz, -qx)
+      const px = cx + qx * d, pz = cz + qz * d, tx = [(x0 - px) / qz, (x1 - px) / qz].sort((a, b) => a - b), tz = [(z0 - pz) / -qx, (z1 - pz) / -qx].sort((a, b) => a - b);
+      const a = Math.max(tx[0], tz[0]) + .06, b = Math.min(tx[1], tz[1]) - .06; if (b - a < .5) continue;
+      const t = (a + b) / 2; add(new THREE.BoxGeometry(b - a, .006, .05), c.lamp, T(px + qz * t, .473, pz - qx * t, yaw));
+      let row = []; for (let s = 0; s < .6; s += .05) { const spots = []; for (let u = a - .6 + s; u < b + .6; u += .6) { const X = px + qz * u - qx * .5, Z = pz - qx * u - qz * .5; if (X > x0 + .2 && X < x1 - .2 && Z > z0 + .2 && Z < z1 - .2) spots.push([X, Z]); } if (spots.length > row.length) row = spots; }
+      for (const [x, z] of row) crowd.push({ x, z, y: .47, yaw, stand: true, phase: 'd', extra: true }); // jemaah, hanya tampil saat simulasi
+    }
+  }
   function wing(f) {
     const { y, top } = LEVEL[f];
     wall(f, 'z', -7.2, -20.7, -11.8, { doors: [-14.5], glass: true }); wall(f, 'x', -11.8, -11.85, -7.2); box(-11.95, -11.8, y, top, -20.75, -11.7, c.wall);
@@ -429,49 +454,55 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
   function shell(f) {
     const { y } = LEVEL[f], { x0, x2, zA, zB } = STAIR;
     for (const [a, b, p, q] of [[-9.8, 9.8, -9.6, zB], [-9.8, x0, zB, zA], [x2, 9.8, zB, zA], [-9.8, 9.8, zA, 9.4]]) box(a, b, y, y + .02, p, q, c.floor);
-    wall(f, 'x', 9.4, -9.8, 9.8, { doors: [0], glass: true }); wall(f, 'x', -9.6, -9.8, 9.8, { doors: f === 2 ? [] : [0], glass: true });
+    wall(f, 'x', 9.4, -9.8, 9.8, { doors: [-AISLE, 0, AISLE], glass: true }); wall(f, 'x', -9.6, -9.8, 9.8, { doors: [0], glass: true });
     for (const s of [-1, 1]) {
       wall(f, 'z', s * 9.8, 4.4, 9.4); if (f === 2 && s > 0) { wall(2, 'z', 9.8, -5.2, -3, { windows: true }); wall(2, 'z', 9.8, -3, -.6, { doors: [-1.8] }); wall(2, 'z', 9.8, -.6, 4.4, { windows: true }); } else if (f === 3 && s > 0) { wall(3, 'z', 9.8, -5.2, -3, { windows: true }); wall(3, 'z', 9.8, -3, -.6); wall(3, 'z', 9.8, -.6, 4.4, { windows: true }); } else wall(f, 'z', s * 9.8, -5.2, 4.4, { windows: true }); /* lt 2 kanan: pintu toilet pria */ wall(f, 'z', s * 9.8, -9.6, -5.2);
-      wall(f, 'z', s * 1.5, -.6, 9.4, { doors: [s < 0 ? .15 : 1, 6.2] }); if (f === 3) wall(3, 'z', s * 1.5, -9.6, -5.2, { doors: [-8.2] });
-      for (const z of [4.4, -.6, -5.2]) wall(f, 'x', z, s < 0 ? -9.8 : 1.5, s < 0 ? -1.5 : 9.8, { doors: s > 0 && z < -5 ? [8.7] : [] });
+      wall(f, 'z', s * 1.5, -.6, 9.4, { doors: [.15, 6.2] }); wall(f, 'z', s * 1.5, -9.6, -5.2, { doors: [-8.2] });
+      for (const z of s < 0 ? [-.6] : [-.6, -5.2]) wall(f, 'x', z, s < 0 ? -9.8 : 1.5, s < 0 ? -1.5 : 9.8, { doors: s > 0 && z < -5 ? [8.7] : [] });
     }
-    if (f === 2) { wall(2, 'x', -5.2, -1.5, 1.5, { doors: [-.75, .75] }); wall(2, 'z', 0, -9.6, -5.2); } // lt 2: ujung koridor jadi dua pintu, ke lab komputer dan lab IoT
     wall(f, 'z', 1.5, -3, -.6, { doors: [-1.8] }); wall(f, 'x', -3, 1.5, 9.8, { doors: f === 3 ? [8.7] : [] }); if (f === 2) { box(8.05, 9.35, y + 1.95, y + 2.34, -5.29, -5.11, c.wall); box(x2 + .03, x2 + .17, y, y + 1.95, -5.2, -3, c.wall); blockers[2].push([x2 + .03, x2 + .17, -5.2, -3]); } else wall(f, 'z', x2 + .1, -5.2, -3); // lt 2: dinding dan ambang pintu gudang berhenti di bawah bordes
-    wall(f, 'z', -1.5, -5.2, -.6, { doors: [-1.35] }); // pintu Kelas C-E dan H-J berdampingan, lurus ke area dosen
+    wall(f, 'z', -1.5, -5.2, -.6, { doors: [-1.35] }); // kiri belakang: lab komputer (lt 2, bersekat lipat) dan lab IoT (lt 3)
     shelf(f, 9.62, -4.9, -3.2, -1, f === 3, f === 2 ? 4 : 5); if (f === 2) { for (const x of [8.1, 8.55]) for (const o of [0, .42]) box(x - .2, x + .2, y + o + .02, y + o + .4, -3.55, -3.12, c.oak); block(2, 7.9, 8.75, -3.55, -3.1); } if (f === 2) box(8.1, 9.3, 6.14, 6.18, -4.26, -3.94, c.lamp); else panelLight(f, 8.7, -4.1); // gudang kecil di belakang tangga
-    for (const z of f === 2 ? [-2, 3.2, 7.6] : [-7.4, -2, 3.2, 7.6]) pendant(f, 0, z); plant(f, -1.1, 8.9);
+    for (const z of [-7.4, -2, 3.2, 7.6]) pendant(f, 0, z); plant(f, -1.1, 8.9);
+  }
+  const roundTable = (f, x, z, r) => { const y = LEVEL[f].y; cyl(x, y, y + .03, z, .28, .28, c.dark, 16); cyl(x, y + .03, y + .7, z, .04, .04, c.dark, 8); cyl(x, y + .7, y + .74, z, r, r, c.oak, 24); block(f, x - r * .8, x + r * .8, z - r * .8, z + r * .8); };
+  /** Ruang dosen di sayap belakang untuk 12 orang; tata letaknya sama di lantai 2 dan 4. Tinggi ditulis untuk lantai 2 lalu digeser. */
+  function lecturers(f, { mx = -9.06, z0 = -20, lz = 0, tz = -13.75, n = 4 } = {}) { // n = meja per baris; tz null = tanpa meja bundar di dalam
+    // mx = sekat meja berhadapan, z0 = ujung belakang meja, lz = geseran loker, tz = meja bundar
+    const up = LEVEL[f].y - LEVEL[2].y, bx = (a, b, y0, y1, p, q, m) => box(a, b, y0 + up, y1 + up, p, q, m), cy = (x, y0, y1, ...r) => cyl(x, y0 + up, y1 + up, ...r);
+    // 12 dosen (15 bila n = 5), masing-masing 1,2 m dengan monitor dan laci dorong: dua meja panjang berhadapan (sekat pendek di tengah) + satu deret menempel dinding panjang
+    for (const [x, s, px] of [[mx - .31, -1, mx - .17], [mx + .31, 1, mx + .17], [-11.5, 1, -11.64]]) { // [tengah meja, sisi duduk, x monitor]
+      for (const k of [1.2, 3.6]) table(f, x, z0 + k, .6, 2.4); if (n > 4) table(f, x, z0 + 5.4, .6, 1.2);
+      for (let i = 0; i < n; i++) { const z = z0 + .55 + i * 1.2; monitor(f, px, z, s > 0 ? 0 : 1); chair(f, x + s * .6, z, s > 0 ? 1 : 0, c.dark); pedestal(f, x + s * .05, z + .42, s); }
+    }
+    bx(mx - .02, mx + .02, 4.6, 5.42, z0, z0 + n * 1.2, c.accent); bx(mx - .025, mx + .025, 5.42, 5.45, z0, z0 + n * 1.2, c.steel);
+    // Loker dosen di dinding pendek dekat pintu: 8 kolom x 2 tingkat, mulai dari samping pilar pojok
+    bx(-11.25, -7.65, 4.32, 6.17, -12.32 + lz, -11.88 + lz, c.steel); block(f, -11.25, -7.65, -12.35 + lz, -11.8 + lz);
+    for (let i = 0; i < 8; i++) for (const b of [4.38, 5.27]) { const x = -11.25 + i * .45; bx(x + .015, x + .435, b, b + .86, -12.345 + lz, -12.32 + lz, c.board); bx(x + .36, x + .385, b + .36, b + .5, -12.365 + lz, -12.345 + lz, c.dark); for (const v of [.68, .72, .76]) bx(x + .12, x + .33, b + v, b + v + .012, -12.35 + lz, -12.345 + lz, c.dark); }
+    // Tiga meja bundar untuk mahasiswa yang bertamu ke dosennya; kursinya searah z supaya jalur ke loker tetap terbuka
+    if (tz !== null) for (const x of [-11.3, -10.05, -8.8]) {
+      cy(x, 4.32, 4.35, tz, .24, .24, c.dark, 16); cy(x, 4.35, 5, tz, .035, .035, c.dark, 8); cy(x, 5, 5.04, tz, .36, .36, c.oak, 24); block(f, x - .3, x + .3, tz - .3, tz + .3);
+      for (const e of [-1, 1]) { chair(f, x, tz + e * .56, e > 0 ? 3 : 2, c.fabric); if (x === -10.05) seats.at(-1)[6] = true; }
+    }
   }
   inside('f2', () => {
     shell(2); stairs(2); toilets(2);
-    for (const s of [-1, 1]) { classSide(2, s); classBack(2, s); }
-    classMirror(2); // Kelas E
-    // Lab komputer: 25 komputer menempel dinding (11 di dinding kelas, 12 di kaca, 2 di sekat lab IoT), bagian tengah kosong untuk dosen berkeliling
-    const pcZ = (x, z, s) => { box(x - .03, x + .03, 5.04, 5.19, z - .03, z + .03, c.dark); box(x - .28, x + .28, 5.16, 5.5, z - .02, z + .02, c.dark); box(x - .26, x + .26, 5.18, 5.48, z + s * .025 - .005, z + s * .025 + .005, c.screen); }; // s: arah hadap layar
-    for (const [z, s, n] of [[-9.24, 1, 12], [-5.56, -1, 11]]) {
-      table(2, -9.72 + n * .37, z, n * .74, .56); for (const x of [-7.7, -5.65, -3.6]) box(x - .025, x + .025, 4.3, 5, z - .22, z + .22, c.dark);
-      for (let i = 0; i < n; i++) { const x = -9.35 + i * .74; pcZ(x, z - s * .12, s); chair(2, x, z + s * .58, s > 0 ? 3 : 2); }
+    for (const s of [-1, 1]) { classSide(2, s, false); classBack(2, s); }
+    // Lab komputer 1 dan 2: masing-masing lima baris x 5 komputer menghadap papan di dinding koridor. Lorongnya di sisi sekat, jadi saat sekat dibuka menyatu jadi lorong tengah aula.
+    for (const [zc, zb, wb, zp] of [[-2.45, -3.65, 2.4, -2.2], [-7.77, -6.4, 1.9, -5.72]]) {
+      for (let i = 0; i < 5; i++) { const x = -3.55 - i * 1.25; table(2, x, zc, .55, 3.5); for (let k = 0; k < 5; k++) { const z = zc - 1.4 + k * .7; monitor(2, x + .13, z, 1); chair(2, x - .5, z, 0); } }
+      wallScreen(2, -1.62, zb, wb, -1); for (const x of [-3.6, -7.2]) panelLight(2, x, zc);
+      box(-2.2, -1.85, 4.3, 5.35, zp - .2, zp + .2, c.oak); box(-2.25, -1.8, 5.35, 5.4, zp - .25, zp + .25, c.dark); block(2, -2.25, -1.8, zp - .25, zp + .25);
+      seats.push([2, -2.12, zp - .55, 1, 4.3, false, true, true]); // dosen berdiri di samping papan
     }
-    table(2, -.36, -7.6, .56, 1.48); for (const z of [-7.97, -7.23]) { monitor(2, -.22, z, 1); chair(2, -.92, z, 0); }
-    // Area dosen di ujung: papan tulis, podium ramping, dan dosen berdiri menghadap pintu
-    wallScreen(2, -9.68, -7.4, 2.2, 1);
-    box(-8.95, -8.6, 4.3, 5.35, -6.98, -6.58, c.oak); box(-9, -8.55, 5.35, 5.4, -7.03, -6.53, c.dark); block(2, -9, -8.55, -7.03, -6.53);
-    seats.push([2, -9.25, -6.85, 0, 4.3, false, true, true]);
-    panelLight(2, -7.6, -7.4); panelLight(2, -4.6, -7.4); panelLight(2, -1.6, -7.4);
-    // Lab IoT & pertanian
-    for (const [z, x0, tools] of [[-8.5, .8, [1.2, 2.4, 3.6, 4.8, 6, 7.2]], [-6.4, 2.6, [3.2, 4.4, 5.6, 6.8]]]) { table(2, (x0 + 7.7) / 2, z, 7.7 - x0, .8, c.board, .9); for (const x of tools) { box(x - .15, x + .15, 5.2, 5.24, z - .1, z + .1, c.accent); box(x + .25, x + .4, 5.2, 5.42, z - .08, z + .08, c.lamp); } }
-    shelf(2, 9.5, -7.4, -5.5, -1); plant(2, 9.3, -9.1); plant(2, 9.3, -8.4); panelLight(2, 1.6, -7.4); panelLight(2, 4.6, -7.4); panelLight(2, 7.6, -7.4);
-    // Ruang dosen
-    box(-11.85, -7.2, 4.3, 4.32, -20.7, -11.8, c.floor); wing(2);
-    // 12 dosen, masing-masing 1,2 m dengan monitor dan laci dorong: dua meja panjang berhadapan (sekat pendek di tengah) + satu deret menempel dinding panjang
-    const mx = -9.06, z0 = -20;
-    for (const [x, s, px] of [[mx - .31, -1, mx - .17], [mx + .31, 1, mx + .17], [-11.5, 1, -11.64]]) { // [tengah meja, sisi duduk, x monitor]
-      for (const k of [1.2, 3.6]) table(2, x, z0 + k, .6, 2.4);
-      for (let i = 0; i < 4; i++) { const z = z0 + .55 + i * 1.2; monitor(2, px, z, s > 0 ? 0 : 1); chair(2, x + s * .6, z, s > 0 ? 1 : 0, c.dark); pedestal(x + s * .05, z + .42, s); }
-    }
-    box(mx - .02, mx + .02, 4.6, 5.42, z0, z0 + 4.8, c.accent); box(mx - .025, mx + .025, 5.42, 5.45, z0, z0 + 4.8, c.steel);
-    // Loker dosen di dinding pendek dekat pintu: 8 kolom x 2 tingkat, mulai dari samping pilar pojok
-    box(-11.25, -7.65, 4.32, 6.17, -12.32, -11.88, c.steel); block(2, -11.25, -7.65, -12.35, -11.8);
-    for (let i = 0; i < 8; i++) for (const b of [4.38, 5.27]) { const x = -11.25 + i * .45; box(x + .015, x + .435, b, b + .86, -12.345, -12.32, c.board); box(x + .36, x + .385, b + .36, b + .5, -12.365, -12.345, c.dark); for (const v of [.68, .72, .76]) box(x + .12, x + .33, b + v, b + v + .012, -12.35, -12.345, c.dark); }
+    // Studio kreatif
+    for (const x of [4.2, 7.1]) { table(2, x, -7.4, 1.4, 2.6); for (const z of [-8.2, -7.4, -6.6]) { chair(2, x - 1, z, 0, c.fabric); chair(2, x + 1, z, 1, c.fabric); } pendant(2, x, -7.4); }
+    wallScreen(2, 9.68, -7.4, 2.6, -1, c.screen); for (const [i, x] of [3, 4, 5, 6, 7].entries()) box(x - .35, x + .35, 5.4, 6.3, -5.31, -5.27, c.books[i]);
+    box(-11.85, -7.2, 4.3, 4.32, -20.7, -11.8, c.floor); wing(2); lecturers(2, { z0: -20.45, n: 5, tz: null });
+    // Sofa dosen tamu di dinding luar, antara ujung meja dan loker
+    sofa(2, -11.38, -13.5, 1.5, -1, c.fabric2); table(2, -10.55, -13.35, .42, .8, c.oak, .42); for (const o of [-.35, .35]) seats.push([2, -11.28, -13.5 + o, 0, 4.3]);
+    // Tiga meja bimbingan di balkon belakang, menempel kaca lab komputer; jalur jalan di sisi pagar tetap bebas
+    for (const x of [-3, -4.9, -6.8]) { roundTable(2, x, -10.08, .36); for (const e of [-1, 1]) chair(2, x + e * .6, -10.08, e > 0 ? 1 : 0, c.fabric); }
     // Pantry satu garis di ujung belakang teras dosen, menempel dinding: dispenser, mesin kopi, ketel, wastafel, kulkas kecil
     const pz = -20.75, pf = -20.18, py = 4.27, blue = M({ color: '#7fb4d8', roughness: .2, transparent: true, opacity: .75 });
     box(-7.08, -6.78, py, py + .95, pz + .1, pz + .42, c.board); box(-7.03, -6.83, py + .55, py + .8, pz + .42, pz + .425, c.dark); cyl(-6.93, py + .95, py + 1.32, pz + .26, .13, .13, blue, 16);
@@ -485,22 +516,33 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     box(-5.58, -5.2, py + .9, py + .905, pz + .14, pz + .48, c.steel); box(-5.55, -5.23, py + .905, py + .908, pz + .17, pz + .45, c.dark); cyl(-5.39, py + .9, py + 1.14, pz + .08, .014, .014, c.steel, 8); box(-5.4, -5.38, py + 1.13, py + 1.15, pz + .08, pz + .26, c.steel); // wastafel
     box(-6.72, -5.12, py + 1.45, py + 1.48, pz, pz + .24, c.oak); box(-6.6, -5.25, py + 1.435, py + 1.45, pz + .08, pz + .12, c.lamp); for (let i = 0; i < 9; i++) cyl(-6.6 + i * .16, py + 1.48, py + 1.57, pz + .13, .036, .04, [c.flagWhite, c.fabric, c.fabric2][i % 3], 12); // rak cangkir
     seats.push([2, -6.35, -19.82, 3, 4.3, false, true, true]); // sedang membuat kopi
-    // Tiga meja bundar untuk mahasiswa yang bertamu ke dosennya; kursinya searah z supaya jalur ke loker tetap terbuka
-    for (const x of [-11.3, -10.05, -8.8]) {
-      cyl(x, 4.32, 4.35, -13.75, .24, .24, c.dark, 16); cyl(x, 4.35, 5, -13.75, .035, .035, c.dark, 8); cyl(x, 5, 5.04, -13.75, .36, .36, c.oak, 24); block(2, x - .3, x + .3, -14.05, -13.45);
-      for (const e of [-1, 1]) { chair(2, x, -13.75 + e * .56, e > 0 ? 3 : 2, c.fabric); if (x === -10.05) seats.at(-1)[6] = true; }
-    }
   });
+  // Sekat lipat: delapan panel di rel balok; saat dibuka terlipat di ujung jendela
+  const foldPanel = (x, y, z, yaw) => { for (const [w, h, d, a, m] of [[1.02, 2.9, .05, 1.46, c.wall], [1.02, .05, .07, .04, c.steel], [1.02, .05, .07, 2.89, c.steel], [.03, 2.9, .07, 1.46, c.accent]]) { const g = new THREE.BoxGeometry(w, h, d); g.translate(0, y + a, 0); add(g, m, T(x, 0, z, yaw)); } };
+  function buildFold({ id, floor: f, side: s, z, shut, open }) {
+    const { y, top } = LEVEL[f], beam = { 4: 'k', 5: 'l' }[f] ?? 'd', span = (a, b) => s < 0 ? [-b, -a] : [a, b];
+    at('f' + f, beam, () => raw(() => { box(...span(1.57, 9.73), y + 2.98, top, z - .07, z + .07, c.wall); box(...span(1.57, 9.73), y + 2.92, y + 2.98, z - .03, z + .03, c.steel); }));
+    // Isi tiap keadaan: panel, lalu kursi. Penghalang dan orangnya hanya berlaku selama keadaan itu tampil.
+    const state = (p, fn) => {
+      const n = blockers[f].length, first = seats.length; at('f' + f, p, () => raw(fn)); for (const b of blockers[f].slice(n)) b.phase = p;
+      crowd.push(...seats.splice(first).map(([, x, z, yaw, y], i) => ({ f, x, z, y, yaw, extra: i * 7 % 10 > 5, phase: p })));
+    };
+    state(shut, () => { for (let i = 0; i < 8; i++) foldPanel(s * (9.22 - i * 1.02), y, z, 0); block(f, ...span(1.5, 9.8), z - .05, z + .05); if (id !== 'lab') { sideRows(f, s); arcRows(f, s * 5.9, -.6, Math.PI, [2.2, 3.25, 4.3], SPLIT, 9); } });
+    state(open, () => {
+      for (let i = 0; i < 4; i++) for (const x of [9.68 - i * .065, 1.62 + i * .065]) foldPanel(s * x, y, z, Math.PI / 2 + (i % 2 ? .03 : -.03)); // separuh di tiap ujung
+      block(f, ...span(9.4, 9.73), z - .5, z + .5); block(f, ...span(1.57, 1.9), z - .5, z + .5);
+      if (id === 'lab') return; // meja komputernya tetap
+      // Satu kelas besar: 100 kursi (10 baris, 5 + 5 dengan satu lorong tengah) menghadap papan kelas belakang; lorongnya berujung di pintu kaca ke teras depan
+      arcRows(f, s * AISLE, -.6, Math.PI, Array.from({ length: 10 }, (_, i) => 1.89 + i * .84), [-1, 1].flatMap(e => [0, 1, 2, 3, 4].map(k => e * (.78 + k * .66))), 30);
+      box(...span(1.47, 1.53), y, y + 2.25, 5.55, 6.85, c.oak); block(f, ...span(1.43, 1.57), 5.55, 6.85); // pintu koridor yang tertutup deret kursi dikunci
+      if (s > 0) table(f, 8.6, -.08, .8, .5); // meja dosen pindah ke depan; sisi kiri sudah punya
+    });
+  }
   inside('f3', () => {
-    shell(3); box(2.62, 2.68, 8.6, 9.55, STAIR.mid, STAIR.zA, c.steel); // pagar: tidak ada tangga ke atas
-    classSide(3, -1); // Kelas F, cermin Kelas G
-    classSide(3, 1); // Kelas G
-    classBack(3, -1); classBack(3, 1); // Kelas H dan I
-    classMirror(3); // Kelas J
-    toiletShared();
-    // Studio kreatif, di belakang supaya jauh dari suara jalan
-    for (const x of [-7.4, -4.4]) { table(3, x, -7.4, 1.4, 2.6); for (const z of [-8.2, -7.4, -6.6]) { chair(3, x - 1, z, 0, c.fabric); chair(3, x + 1, z, 1, c.fabric); } pendant(3, x, -7.4); }
-    wallScreen(3, -9.68, -7.4, 2.6, 1, c.screen); for (const [i, x] of [-8, -7, -6, -5, -4].entries()) box(x - .35, x + .35, 9.7, 10.6, -5.31, -5.27, c.books[i]);
+    shell(3);
+    classSide(3, -1, false); classSide(3, 1, false); // Kelas E dan F
+    classBack(3, -1); classBack(3, 1); // Kelas G dan H
+    toiletShared(3);
     // Ketua & administrasi
     wall(3, 'z', 6.3, -9.6, -5.2, { doors: [-7.4], glass: true }); for (const [x, z] of [[5.15, -8.75], [5.15, -6.1], [2.7, -6.1]]) desk(3, x, z, 0); // staf di depan, ketua di balik sekat kaca
     desk(3, 7.4, -8.6, 0); shelf(3, 9.5, -9.4, -8.4, -1); sofa(3, 9.2, -7.3, 1.5, 1); table(3, 8.4, -7.3, .45, .8, c.oak, .42); panelLight(3, 4.6, -7.4); panelLight(3, 7.6, -7.4);
@@ -516,6 +558,7 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     plant('w', -11.4, -20.1); plant('w', -6.65, -20.1); plant('w', -6.65, -12.9);
     for (const z of [-18.2, -15.8]) pendant('w', -9, z); panelLight('w', -9.6, -13.4);
   });
+  at('f3', 'q', () => raw(() => box(2.62, 2.68, 8.6, 9.55, STAIR.mid, STAIR.zA, c.steel))); // pagar: tidak ada tangga ke atas
   at('f3', 'd', () => { // pagar balkon samping & belakang lantai 3
     balustrade([[-12.1, 10.1], [-12.1, -8.5]].map(([x, z]) => [x, 8.6, z]), c.wall, { post: 3.1 });
     for (const p of rails3(wingOutline).slice(1)) balustrade(p.map(([x, z]) => [x, 8.6, z]), c.wall, { post: 3.1 });
@@ -526,8 +569,8 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
   /* ---------- Tangga putar & tandon air di atap ---------- */
   const steelGreen = M({ color: '#24584a', roughness: .45, metalness: .35 }), inox = M({ color: '#c3c9cb', roughness: .28, metalness: .65 }), pipeBlue = M({ color: '#2f6f9f', roughness: .5 });
   const around = (a, r, y) => [SPIRAL.x + Math.sin(a) * r, y, SPIRAL.z + Math.cos(a) * r];
-  function spiralTurn(y0) { // satu putaran = 20 anak tangga = 4.3 m
-    const N = 20, st = 2 * Math.PI / N, dy = 4.3 / N;
+  function spiralTurn(y0) { // satu putaran = 22 anak tangga = 4.3 m (tinggi ± 19,5 cm)
+    const N = 22, st = 2 * Math.PI / N, dy = 4.3 / N;
     if (y0 < 8) { // tiang pancang (paku bumi) beton 40 cm, menerus dari tanah sampai lantai 3; injakan dijepit gelang baja
       cyl(SPIRAL.x, y0, y0 + 4.3, SPIRAL.z, .2, .2, c.wall, 24);
       if (y0 < 1) cyl(SPIRAL.x, 0, .12, SPIRAL.z, .42, .42, c.wall, 24); // kepala pondasi
@@ -535,18 +578,18 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     } else { cyl(SPIRAL.x, y0, y0 + .06, SPIRAL.z, .22, .22, steelGreen, 24); cyl(SPIRAL.x, y0, y0 + 4.3, SPIRAL.z, .1, .1, steelGreen, 16); } // lantai 3 ke atap: pipa baja di atas pelat kepala tiang
     for (let i = 0; i < N; i++) {
       const a = i * st, y = y0 + (i + 1) * dy, w = st * .56, s = new THREE.Shape();
-      s.moveTo(Math.sin(a - w) * .08, -Math.cos(a - w) * .08); for (const k of [-1, -.33, .33, 1]) s.lineTo(Math.sin(a + w * k) * 1.2, -Math.cos(a + w * k) * 1.2); s.closePath();
+      s.moveTo(Math.sin(a - w) * .08, -Math.cos(a - w) * .08); for (const k of [-1, -.33, .33, 1]) s.lineTo(Math.sin(a + w * k) * SPIRAL.tread, -Math.cos(a + w * k) * SPIRAL.tread); s.closePath();
       const g = new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false }); g.rotateX(-Math.PI / 2); add(g, c.steel, T(SPIRAL.x, y - .05, SPIRAL.z));
-      if (i > 1 && i < N - 1) { const [x, , z] = around(a, 1.17, 0); cyl(x, y, y + .95, z, .015, .015, steelGreen, 6); }
+      if (i > 1 && i < N - 1) { const [x, , z] = around(a, SPIRAL.rail, 0); cyl(x, y, y + .95, z, .015, .015, steelGreen, 6); }
     }
-    const rail = new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, k) => { const t = (1.6 + (N - 3.2) * k / 39) / N; return new THREE.Vector3(...around(t * 2 * Math.PI, 1.17, y0 + t * 4.3 + 1.05)); }));
+    const rail = new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, k) => { const t = (1.6 + (N - 3.2) * k / 39) / N; return new THREE.Vector3(...around(t * 2 * Math.PI, SPIRAL.rail, y0 + t * 4.3 + 1.05)); }));
     add(new THREE.TubeGeometry(rail, 60, .028, 6), c.oak);
-    for (let k = 0; k < 26; k++) { const a = k * 2 * Math.PI / 26, e = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(e) < .62) continue; const g = new THREE.BoxGeometry(.045, 4.3, .13), [x, , z] = around(a, 1.38, 0); add(g, c.wall, T(x, y0 + 2.15, z, a)); } // sirip tegak: pelindung sekaligus fasad
-    const ring = new THREE.TorusGeometry(1.38, .04, 6, 40, 2 * Math.PI - 1.24); ring.rotateX(Math.PI / 2); ring.rotateY(-Math.PI / 2 + .62 + 0); add(ring, steelGreen, T(SPIRAL.x, y0 + 4.26, SPIRAL.z));
+    for (let k = 0; k < 34; k++) { const a = k * 2 * Math.PI / 34, e = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(e) < .62) continue; const g = new THREE.BoxGeometry(.045, 4.3, .13), [x, , z] = around(a, SPIRAL.fin, 0); add(g, c.wall, T(x, y0 + 2.15, z, a)); } // sirip tegak: pelindung sekaligus fasad
+    const ring = new THREE.TorusGeometry(SPIRAL.fin, .04, 6, 40, 2 * Math.PI - 1.24); ring.rotateX(Math.PI / 2); ring.rotateY(-Math.PI / 2 + .62 + 0); add(ring, steelGreen, T(SPIRAL.x, y0 + 4.26, SPIRAL.z));
   }
   function bridge(y, z1) { // jembatan dari tangga ke tepi lantai
-    box(9.85, 11.35, y - .1, y, SPIRAL.z + 1.05, z1, c.steel);
-    for (const x of [9.87, 11.33]) { box(x - .025, x + .025, y + .98, y + 1.04, SPIRAL.z + 1.2, z1, c.oak); for (let z = SPIRAL.z + 1.22; z <= z1; z += .16) box(x - .01, x + .01, y, y + 1, z - .01, z + .01, steelGreen); }
+    box(9.85, 11.35, y - .1, y, SPIRAL.z + 1.5, z1, c.steel);
+    for (const x of [9.87, 11.33]) { box(x - .025, x + .025, y + .98, y + 1.04, SPIRAL.z + 1.6, z1, c.oak); for (let z = SPIRAL.z + 1.62; z <= z1; z += .16) box(x - .01, x + .01, y, y + 1, z - .01, z + .01, steelGreen); }
   }
   [1, 2, 3].forEach(f => inside('f' + f, () => { spiralTurn((f - 1) * 4.3); if (f > 1) bridge((f - 1) * 4.3, f === 2 ? -12.1 : -13.1); }));
   inside('roof', () => {
@@ -557,11 +600,11 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     const slats = (x0, x1, z0, z1) => { for (let y = 13.3; y < 15.3; y += .2) box(x0, x1, y, y + .11, z0, z1, c.oak); };
     slats(8.98, 9.03, -13.3, -8.6); slats(12.97, 13.02, -13.3, -8.6); slats(9, 13, -8.63, -8.58); slats(9, 9.85, -13.32, -13.27); slats(11.35, 13, -13.32, -13.27);
     for (const [x, z] of [[9, -13.3], [9, -11], [9, -8.6], [11, -8.6], [13, -8.6], [13, -11], [13, -13.3], [9.85, -13.3], [11.35, -13.3]]) box(x - .05, x + .05, 13.1, 15.4, z - .05, z + .05, c.frame);
-    for (const [y, x, m] of [[13.3, 9.3, pipeBlue], [13.45, 9.42, inox]]) { box(x - .03, x + .03, y - .03, y + .03, -14.5, -9.9, m); for (const z of [-10, -11.95]) box(x, 9.7, y - .03, y + .03, z - .03, z + .03, m); }
+    for (const [y, x, m] of [[13.3, 11.63, pipeBlue], [13.45, 11.75, inox]]) { box(x - .03, x + .03, y - .03, y + .03, -13.3, -9.9, m); for (const z of [-10, -11.95]) box(10.9, x, y - .03, y + .03, z - .03, z + .03, m); }
   });
-  // Pipa tegak rapi di samping tangga: naik dari pompa, turun ke tiap lantai
-  inside('f1', () => { box(7.9, 9, 0, 1.2, -15.3, -14.2, steelGreen); for (let y = .2; y < 1.1; y += .15) box(7.95, 8.95, y, y + .05, -14.2, -14.17, c.steel); box(7.8, 9.1, 1.2, 1.28, -15.4, -14.1, c.wall); block(1, 7.9, 9, -15.3, -14.2); });
-  for (const f of [1, 2, 3]) inside('f' + f, () => { const y0 = f === 1 ? .3 : (f - 1) * 4.3, y1 = f * 4.3 + (f === 3 ? .55 : 0); cyl(9.3, y0, y1, -14.5, .045, .045, pipeBlue, 10); cyl(9.42, y0, y1, -14.5, .045, .045, inox, 10); for (let y = y0 + 1; y < y1; y += 1.4) box(9.22, 9.75, y, y + .05, -14.56, -14.44, c.frame); if (f > 1) box(9.27, 9.33, y0 - .25, y0 - .19, -14.5, f === 2 ? -12.6 : -13.3, pipeBlue); });
+  // Rumah pompa di pojok tembok dan pipa tegak di sebelahnya, supaya jalur kaki tangga -> food court bebas
+  inside('f1', () => { box(10.95, 11.85, 0, 1.2, -12.95, -12.25, steelGreen); for (let y = .2; y < 1.1; y += .15) box(11, 11.8, y, y + .05, -12.98, -12.95, c.steel); box(10.88, 11.92, 1.2, 1.28, -13.02, -12.18, c.wall); block(1, 10.95, 11.85, -12.95, -12.25); });
+  for (const f of [1, 2, 3]) inside('f' + f, () => { const y0 = f === 1 ? .3 : (f - 1) * 4.3, y1 = f * 4.3 + (f === 3 ? .55 : 0); cyl(11.63, y0, y1, -13.3, .045, .045, pipeBlue, 10); cyl(11.75, y0, y1, -13.3, .045, .045, inox, 10); for (let y = y0 + 1; y < y1; y += 1.4) box(11.33, 11.83, y, y + .05, -13.36, -13.24, c.frame); if (f === 2) box(11.6, 11.66, y0 - .25, y0 - .19, -13.3, -12.1, pipeBlue); });
 
   /* ---------- Papan nama ruangan ---------- */
   const signs = [], plates = new Map();
@@ -578,12 +621,12 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
   }
   function sign(id, x, y, z, ry, h) {
     const { ratio, m } = plate(id), mesh = new THREE.Mesh(new THREE.BoxGeometry(h * ratio, h, .03), [c.frame, c.frame, c.frame, c.frame, m, m]);
-    mesh.position.set(x, y, z); mesh.rotation.y = ry; signs.push([`f${ROOMS.find(r => r.id === id).floor}d`, mesh]);
+    mesh.position.set(x, y, z); mesh.rotation.y = ry; const at = ROOMS.find(r => r.id === id); signs.push([`f${at.floor}${at.phase ?? 'd'}`, mesh]);
   }
   for (const s of WALL_SIGNS) sign(...s);
-  for (let i = 0; i < 4; i++) { const { ratio, m } = plate(i < 2 ? 'Pria' : 'Wanita'), b = new THREE.Mesh(new THREE.BoxGeometry(.18 * ratio, .18, .02), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(3.45 + i * 1.2, LEVEL[3].y + 1.65, -1.765); signs.push(['f3d', b]); } // tanda di pintu bilik toilet bersama
+  for (const [f, p] of [[3, 'd'], [4, 'k'], [5, 'l']]) for (let i = 0; i < 4; i++) { const { ratio, m } = plate(i < 2 ? 'Pria' : 'Wanita'), b = new THREE.Mesh(new THREE.BoxGeometry(.18 * ratio, .18, .02), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(3.45 + i * 1.2, LEVEL[f].y + 1.65, -1.765); signs.push(['f' + f + p, b]); } // tanda di pintu bilik toilet bersama
   // Petunjuk arah di koridor
-  for (const [f, text, x, y, z, ry] of [[2, 'Toilet pria lewat balkon depan →', 1.415, 6.05, 3.6, -RIGHT], [2, '← Toilet pria  |  Ruang dosen →', 0, 6.95, 9.33, BACK], [2, '← Ruang dosen lewat balkon depan', -1.415, 6.05, 3.6, RIGHT]]) { const { ratio, m } = plate(text), b = new THREE.Mesh(new THREE.BoxGeometry(.2 * ratio, .2, .03), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(x, y, z); b.rotation.y = ry; signs.push([`f${f}d`, b]); }
+  for (const [f, text, x, y, z, ry] of [[2, '← Toilet pria lewat balkon belakang', 1.415, 6.05, 3.6, -RIGHT], [2, '← Toilet pria  |  Ruang dosen →', 0, 6.95, 9.33, BACK], [2, '← Ruang dosen  |  Toilet pria →', 0, 6.95, -9.53, 0], [2, 'Ruang dosen lewat balkon belakang →', -1.415, 6.05, 3.6, RIGHT]]) { const { ratio, m } = plate(text), b = new THREE.Mesh(new THREE.BoxGeometry(.2 * ratio, .2, .03), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(x, y, z); b.rotation.y = ry; signs.push([`f${f}d`, b]); }
   for (const [text, h, x, y, z, ry] of [['Meja pustakawan', .26, -3.46, 2.85, 9, -RIGHT], ['Diawasi CCTV', .2, -11.35, 2.85, .85, RIGHT], ['Loker tas', .2, -3.33, 2.62, 5.35, RIGHT]]) { const { ratio, m } = plate(text), b = new THREE.Mesh(new THREE.BoxGeometry(h * ratio, h, .03), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(x, y, z); b.rotation.y = ry; signs.push(['f1d', b]); }
   { const { ratio, m } = plate('Area fokus'), b = new THREE.Mesh(new THREE.BoxGeometry(.3 * ratio, .3, .03), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(-6.7, 2.75, -9.51); signs.push(['f1d', b]); }
   for (const [text, y, z, h] of [['Layanan mahasiswa', 2.92, 9.72, .3], ['Layanan cepat', 2.45, 8.65, .16], ['Konsultasi', 2.45, 10.35, .16]]) { const { ratio, m } = plate(text), b = new THREE.Mesh(new THREE.BoxGeometry(h * ratio, h, .03), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(-3.22, y, z); b.rotation.y = RIGHT; signs.push(['f1d', b]); }
@@ -698,7 +741,7 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     box(4.62, 6.58, 2.7, 2.78, -16.49, -16.41, c.frame); box(4.65, 6.55, 2.6, 2.75, -22.42, -22.32, c.frame); for (const x of [4.7, 6.5]) { cyl(x, 0, 2.6, -22.37, .045, .045, c.frame, 12); block(1, x - .05, x + .05, -22.42, -22.32); }
     hang('Food court warga', 5.6, 2.5, -16.42, .3, 0); hang('Buka 08.00 - 21.00', 5.6, 2.25, -16.42, .16, 0); hang('Food court warga', 5.6, 2.42, -22.44, .3, BACK);
     // Wastafel cuci tangan di belakang kotak panel, tempat cuci piring bersama, dan tempat sampah terpilah
-    box(7.95, 8.95, .02, 1.75, -15.38, -15.32, c.board); box(7.95, 8.95, .6, .85, -15.7, -15.38, c.board); block(1, 7.9, 9, -15.7, -15.3); for (const x of [8.2, 8.7]) { cyl(x, .851, .856, -15.55, .12, .12, c.steel, 16); box(x - .015, x + .015, 1.02, 1.05, -15.52, -15.38, c.steel); } box(8.05, 8.85, 1.15, 1.65, -15.39, -15.38, c.screen);
+    box(7.75, 8.75, .02, 1.75, -14.78, -14.72, c.board); box(7.75, 8.75, .6, .85, -15.1, -14.78, c.board); block(1, 7.7, 8.8, -15.1, -14.7); for (const x of [8, 8.5]) { cyl(x, .851, .856, -14.95, .12, .12, c.steel, 16); box(x - .015, x + .015, 1.02, 1.05, -14.92, -14.78, c.steel); } box(7.85, 8.65, 1.15, 1.65, -14.79, -14.78, c.screen);
     box(12.15, 12.75, .02, .9, -18.45, -17.45, c.steel); for (const z of [-18.2, -17.7]) box(12.25, 12.65, .9, .91, z - .18, z + .18, c.dark); block(1, 12.1, 12.8, -18.45, -17.45);
     for (const [i, m] of [c.accent, c.books[2], c.books[1]].entries()) { box(10.95 + i * .38, 11.27 + i * .38, .02, .8, -18.2, -17.85, m); box(10.93 + i * .38, 11.29 + i * .38, .8, .85, -18.22, -17.83, c.dark); } block(1, 10.93, 12.05, -18.22, -17.83);
   }
@@ -718,10 +761,10 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
   }
   inside('c1', () => box(3.4, 7.95, 2.75, 2.86, -32.3, -28.45, c.accent));
   /** Lemari alat kebersihan harian di sudut toilet tiap lantai. */
-  for (const f of [1, 2, 3]) inside('f' + f, () => {
+  for (const [f, on] of [[1, 'd'], [2, 'd'], [3, 'd'], [4, 'k'], [5, 'l']]) at('f' + f, on, () => raw(() => {
     const y = f === 1 ? .45 : LEVEL[f].y, [a, b, p, q] = [2.1, 3, -1.1, -.68]; box(a, b, y, y + 1.9, p, q, c.accent); box((a + b) / 2 - .008, (a + b) / 2 + .008, y + .08, y + 1.85, p - .006, p, c.dark); for (const x of [2.48, 2.62]) box(x - .012, x + .012, y + .9, y + 1.1, p - .03, p, c.steel);
-    const { ratio, m } = plate('Alat kebersihan'), h = .8 / ratio, o = new THREE.Mesh(new THREE.BoxGeometry(.8, h, .02), [c.frame, c.frame, c.frame, c.frame, m, m]); o.position.set(2.55, y + 1.6, p - .012); o.rotation.y = BACK; signs.push(['f' + f + 'd', o]); block(f, a, b, p, q);
-  });
+    const { ratio, m } = plate('Alat kebersihan'), h = .8 / ratio, o = new THREE.Mesh(new THREE.BoxGeometry(.8, h, .02), [c.frame, c.frame, c.frame, c.frame, m, m]); o.position.set(2.55, y + 1.6, p - .012); o.rotation.y = BACK; signs.push(['f' + f + on, o]); block(f, a, b, p, q);
+  }));
   // Terpal tenda ikut lapisan plafon, supaya denah lantai 1 tetap memperlihatkan isinya
   during('c1', 'o', () => STALLS.forEach(([x, z], i) => {
     const m = [c.fabric, c.books[1], c.books[2]][i % 3], { w, back, ridge, front, low, top, eave } = TENT;
@@ -733,12 +776,13 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     const lin = curve(LANE_IN), lout = curve(LANE_OUT);
     strip(lin, 3.9, .03, road.drive, 0, .3); strip(lout, 3.7, .035, road.drive);
     const near = (x, z) => { let best = 0, d = 1e9; for (let t = 0; t <= 1; t += .002) { const p = lin.getPointAt(t), e = Math.hypot(p.x - x, p.z - z); if (e < d) { d = e; best = t; } } return best; };
-    for (const [x, z] of [[-6.4, 26.5], [-7.6, 18.2], [-15.4, 2], [-15.4, -14], [-4, -25], [10.5, -32], [10.5, -41]]) arrow(lin, near(x, z)); for (const t of [.36, .9]) arrow(lout, t);
+    for (const [x, z] of [[-6.4, 26.5], [-4, -25], [10.5, -32], [10.5, -41]]) arrow(lin, near(x, z)); for (const t of [.36, .9]) arrow(lout, t);
+    during('site', '0', () => { for (const [x, z] of [[-7.6, 18.2], [-15.4, 2], [-15.4, -14]]) arrow(lin, near(x, z)); }); during('site', '1', () => arrow(curve([[-13.6, 11.3], [-12.2, 13.9], [-9.5, 15.75], [-6.2, 18.3]]), .85)); // kolong tangga jadi jalur keluar saja
     box(-12.4, -9.1, 0, .03, 21, 27.4, c.path); // jalan setapak ke kaki tangga
     // Jalur samping 6 m, memutar di belakang sayap, lalu masuk ke tanah belakang
     flatPoly(LOT, .012, c.lawn);
     box(-18.2, -12.4, -.1, .022, -27.8, 10.8, road.drive); box(-12.4, 13.2, -.1, .022, -27.8, -22.2, road.drive); box(8.1, 13.2, -.1, .022, -53.2, -27.8, road.drive);
-    for (let z = 5; z > -20; z -= 2.6) box(-15.36, -15.24, .022, .036, z - 1.3, z, road.line); for (let x = -11; x < 7; x += 2.6) if (x < -10 || x > -4.4) box(x, x + 1.3, .022, .036, -25.06, -24.94, road.line);
+    during('site', '0', () => { for (let z = 5; z > -20; z -= 2.6) box(-15.36, -15.24, .022, .036, z - 1.3, z, road.line); }); for (let x = -11; x < 7; x += 2.6) if (x < -10 || x > -4.4) box(x, x + 1.3, .022, .036, -25.06, -24.94, road.line);
     // Parkir mobil: 5 petak kiri (petak pertama jadi gudang), 7 petak kanan
     const bay = (x0, x1, z, n, full, face, p0) => {
       box(x0, x1, -.1, .024, z - n * 2.6, z, road.drive);
@@ -754,9 +798,9 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
       const s = z < -50 ? -1 : 1, g = new THREE.BoxGeometry(x1 - x0, .07, 2.5); g.rotateX(s * .12); add(g, c.accent, T((x0 + x1) / 2, 2.5, z));
       for (let i = 0; i <= 4; i++) for (const o of [-1.1, 1.1]) cyl(x0 + .15 + (x1 - x0 - .3) * i / 4, 0, 2.5 - s * o * .12, z + o, .05, .05, c.steel, 8);
     }
-    for (const [text, x, y, z, ry] of [['Parkir Mobil', 6.75, 2.3, -28.67, 0], ['Parkir Motor', 4.8, 2.2, -45.95, 0], ['Parkir', -17.2, 1.9, 9.6, 0]]) {
-      const { ratio, m } = plate(text), b = new THREE.Mesh(new THREE.BoxGeometry(.36 * ratio, .36, .04), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(x, y, z); b.rotation.y = ry; signs.push(['sited', b]);
-      for (const s of [-.45, .45]) cyl(x + s, 0, y - .1, z - .04, .03, .03, c.steel, 8);
+    for (const [text, x, y, z, ry] of [['Parkir Mobil', 6.75, 2.3, -28.67, 0], ['Parkir Motor', 4.8, 2.2, -45.95, 0], ['Parkir', -17.2, 1.9, 9.6, 0]]) { const only = text === 'Parkir' ? '0' : 'd', put = only === '0' ? fn => during('site', '0', fn) : fn => fn();
+      const { ratio, m } = plate(text), b = new THREE.Mesh(new THREE.BoxGeometry(.36 * ratio, .36, .04), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(x, y, z); b.rotation.y = ry; signs.push(['site' + only, b]);
+      put(() => { for (const s of [-.45, .45]) cyl(x + s, 0, y - .1, z - .04, .03, .03, c.steel, 8); });
     }
     // Plaza belakang: meja payung dan kios kantin
     flatPoly([[-4.4, -11.8], [12, -11.8], [13.2, -19.7], [14.6, -22.2], [-4.4, -22.2]], .02, c.path);
@@ -765,6 +809,7 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     foodCourt(); for (const [x, z] of [[2.92, -16.45], [7.9, -16.35], [-.9, -14.3]]) lampPost(x, z);
     // Palang parkir: pulau mesin di antara dua jalur, di sisi sopir (setir kanan) untuk arah masuk maupun keluar
     {
+during('site', '0', () => {
       const { z, x0, x1 } = BARRIER;
       box(x0, x1, 0, .16, z - .3, z + .3, road.kerb); block(1, x0, x1, z - .3, z + .3);
       for (const x of [x0, x1]) { cyl(x, .16, .95, z, .07, .07, c.flagRed, 14); cyl(x, .5, .62, z, .073, .073, c.flagWhite, 14); }
@@ -773,25 +818,26 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
         box(x - .17, x + .17, .16, 1.45, z - .17, z + .17, c.frame); const f = z + side * .17, q = (a, b, y0, y1, m) => box(x + a, x + b, y0, y1, Math.min(f, f + side * .015), Math.max(f, f + side * .015), m);
         q(-.12, .12, 1.12, 1.36, c.screen); q(-.09, .09, .92, 1.06, c.lamp); q(-.1, .1, .74, .78, c.board);
       }
-      for (const [x, text, ry] of [[x0 + .12, 'Tap KTM / Ambil tiket', -RIGHT], [x1 - .12, 'Tap KTM / Bayar tamu', RIGHT]]) { cyl(x, .16, 2.3, z, .035, .035, c.steel, 10); hang(text, x + (ry < 0 ? -.05 : .05), 2.3, z, .2, ry); }
+      for (const [x, text, ry] of [[x0 + .12, 'Tap KTM / Ambil tiket', -RIGHT], [x1 - .12, 'Tap KTM / Bayar tamu', RIGHT]]) { cyl(x, .16, 2.3, z, .035, .035, c.steel, 10); hang(text, x + (ry < 0 ? -.05 : .05), 2.3, z, .2, ry, 'site0'); }
       for (const [x, a, b] of [[-10, -27.35, -25.3], [-3.95, -24.5, -22.5]]) box(x - .1, x + .1, .022, .038, a, b, road.line); // garis berhenti
       // Pos jaga di dinding musala, mengawasi kedua jalur dan membantu tamu
       const [a, b, p, q] = [-7.7, -5.7, -22.4, -21.25];
       box(a, b, 0, .06, p, q, c.tile); box(a, b, .06, .95, p, p + .08, c.wall); box(a + .06, b - .06, .95, 1.95, p + .02, p + .05, c.pane); box(a, b, 1.95, 2.3, p, p + .08, c.wall); box(b - .08, b, .06, 2.3, p, q, c.wall); box(a - .12, b + .12, 2.3, 2.38, p - .12, q, c.accent);
       box(a + .1, b - .1, .75, .79, p + .08, p + .45, c.oak); box(a + 1.1, a + 1.5, .85, 1.12, p + .16, p + .19, c.screen); block(1, a, b, p, p + .45); block(1, b - .08, b, p, q);
-      hang('Pos parkir', (a + b) / 2, 2.13, p - .03, .2, BACK); seats.push([1, a + .75, q - .42, 3, .06, false, true, true]);
+      hang('Pos parkir', (a + b) / 2, 2.13, p - .03, .2, BACK, 'site0'); crowd.push({ x: a + .75, z: q - .42, yaw: Math.PI, y: .06, stand: true, phase: '0' });
+      });
     }
-    // Kebun praktik & resapan di ujung
-    for (let i = 0; i < 4; i++) { const x = 3.2 + i * 2.9; box(x, x + 2.3, 0, .3, -56.3 + i * .3, -54.2, mat.soil); block(1, x, x + 2.3, -56.3 + i * .3, -54.2); for (let a = x + .25; a < x + 2.2; a += .42) for (let z = -54.5; z > -56 + i * .3; z -= .45) { const g = new THREE.IcosahedronGeometry(.15, 0); add(g, i % 2 ? mat.leaf : c.hedge, T(a, .4, z)); } }
+    // Taman kecil & resapan di ujung parkiran
+    for (let i = 0; i < 4; i++) { const x = 3.2 + i * 2.9, b = -56.3 + i * .3; box(x, x + 2.3, 0, .3, b, -54.2, road.kerb); box(x + .08, x + 2.22, .3, .32, b + .08, -54.28, mat.soil); block(1, x, x + 2.3, b, -54.2); for (let a = x + .25; a < x + 2.2; a += .42) for (let z = -54.5; z > b + .2; z -= .45) { add(new THREE.IcosahedronGeometry(.17, 0), (a * 9 + z * 5 | 0) % 2 ? mat.leaf : c.hedge, T(a, .42, z)); if (rnd() < .45) add(new THREE.IcosahedronGeometry(.07, 0), c.books[[0, 2, 4][i % 3]], T(a, .6, z)); } }
     // Undakan dari selasar belakang ke plaza
     box(1.1, 3.6, 0, .3, -12.3, -11.85, c.tile); box(1.1, 3.6, 0, .15, -12.7, -12.3, c.tile);
     // Penghalang jalan kaki: dinding luar gedung & sayap, pot, pagar tanaman, bangku, kios
     for (const b of [[-12, -11.4, -12, 11.7], [11.4, 12, -12, 11.7], [-12.1, -11.8, -21.2, -11.7], [-12.1, -4.6, -21.2, -20.7], [-4.6, -3.7, 15.6, 16.4], [-3, -1.9, 15.85, 16.05], [1.9, 3, 15.85, 16.05],
       [2, 2.44, 23.6, 25.4], [-2.9, -2.7, 24.7, 24.9]]) blockers[1].push(b);
     // Benteng keliling: sisi gang (tanpa pintu), belakang, dan sisi sawah
-    rampart([[12.05, 27.72], [12.05, 11.75]]); rampart(YARD.slice(1)); // di samping gedung tidak ada benteng: dinding gedung langsung ke gang
+    rampart([[12.05, 27.72], [12.05, 11.75]]); rampart(YARD.slice(1, 10)); rampart([[-18.2, PARK.z1], YARD[15]]); // sisa benteng ada di expansion.js karena berbeda antara tahap akademi dan STT; di samping gedung tidak ada benteng: dinding gedung langsung ke gang
     // Pagar besi depan: hanya terbuka di gerbang masuk, pintu pejalan kaki, dan gerbang keluar
-    for (const [a, q] of [[-18.2, -8.75], [-4.35, -1.55], [1.55, 8.4]]) ironFence(a, q, 27.72);
+    for (const [a, q] of [[-4.35, -1.55], [1.55, 8.4]]) ironFence(a, q, 27.72);
     ironGate(-12.75, -8.95, 27.48); ironGate(4.4, 8.2, 27.48); // gerbang geser dalam posisi terbuka
     for (const x of [-1.55, 1.55]) { box(x - .2, x + .2, 0, 2, 27.52, 27.92, c.wall); box(x - .28, x + .28, 2, 2.1, 27.44, 28, c.accent); }
     // Kafe outdoor: rata dengan halaman, dibatasi pot tanaman memanjang; bukaannya di kiri, menghadap tempat turun dari mobil
@@ -852,33 +898,36 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
       const { ratio, m } = plate('Ruang kelas, lantai 2'), r = .55, b = new THREE.Mesh(new THREE.BoxGeometry(.32 * ratio, .32, .04), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(-13.3, 1.75, 23.1); b.rotation.y = r; signs.push(['sited', b]);
       for (const s of [-.6, .6]) { const x = -13.3 + s * Math.cos(r), z = 23.1 - s * Math.sin(r) - .05; cyl(x, 0, 1.65, z, .03, .03, c.steel, 8); block(1, x - .06, x + .06, z - .06, z + .06); }
     }
-    for (const [x0, x1, z0, z1] of LAWNS) { box(x0 - .12, x1 + .12, 0, .14, z0 - .12, z1 + .12, road.kerb); box(x0, x1, .1, .17, z0, z1, c.lawn); }
-    for (const [x0, x1] of [[1.4, 8.1], [-18, -13]]) box(x0, x1, .1, .7, 26.85, 27.3, c.hedge);
-    tree(5.6, 24.6, 2.6, 1.4, mat.leaf); tree(-15.8, 24.8, 2.6, 1.5, mat.leaf); tree(11.2, 18.1, 2.2, 1, mat.leaf);
+    for (const [x0, x1, z0, z1] of LAWNS) during('site', x0 === -18 ? '0' : 'd', () => { box(x0 - .12, x1 + .12, 0, .14, z0 - .12, z1 + .12, road.kerb); box(x0, x1, .1, .17, z0, z1, c.lawn); });
+    box(1.4, 8.1, .1, .7, 26.85, 27.3, c.hedge); during('site', '0', () => box(-18, -13, .1, .7, 26.85, 27.3, c.hedge));
+    tree(5.6, 24.6, 2.6, 1.4, mat.leaf); during('site', '0', () => { tree(-15.8, 24.8, 2.6, 1.5, mat.leaf); for (const z of [6, -4, -14, -24]) lampPost(-18, z); }); tree(11.2, 18.1, 2.2, 1, mat.leaf);
     for (const [x0, x1, z] of [[1.7, 7.8, 22.1], [-3.8, -1.7, 22.1], [10.7, 11.6, 18.3], [-6.75, -6.05, 15.25]]) for (let i = 0; i < (x1 - x0) * 5; i++) add(new THREE.IcosahedronGeometry(.1 + rnd() * .06, 0), c.books[[0, 2, 4][i % 3]], T(x0 + rnd() * (x1 - x0), .3, z + (rnd() - .5) * .5));
     box(2, 2.44, .56, .62, 23.6, 25.4, c.oak); for (const z of [23.8, 25.2]) box(2.02, 2.42, .15, .56, z - .04, z + .04, c.dark);
-    for (const [x, z] of [[-1.65, 22.4], [1.65, 22.4], [-1.65, 26.6], [1.65, 26.6], [-18, 6], [-18, -4], [-18, -14], [-18, -24], [-6, -27.5], [3.45, -28.3], [18.2, -34], [17.6, -45.4]]) lampPost(x, z);
+    for (const [x, z] of [[-1.65, 22.4], [1.65, 22.4], [-1.65, 26.6], [1.65, 26.6], [-6, -27.5], [3.45, -28.3], [18.2, -34], [17.6, -45.4]]) lampPost(x, z);
     for (const x of [-8.75, -4.35, 8.4, 12.4]) { box(x - .27, x + .27, 0, 2.3, 27.45, 27.99, c.wall); box(x - .36, x + .36, 2.3, 2.42, 27.36, 28.08, c.accent); add(new THREE.SphereGeometry(.17, 14, 10), c.lamp, T(x, 2.58, 27.72)); } // pilar gerbang
     cyl(-2.8, .1, 8.2, 24.8, .06, .035, c.steel, 10); box(-2.76, -1.1, 7.55, 8.05, 24.79, 24.81, c.flagRed); box(-2.76, -1.1, 7.05, 7.55, 24.79, 24.81, c.flagWhite);
   });
+  const LEFT = LAWNS.splice(3, 1)[0]; // taman kiri hanya ada sebelum gerbang parkir baru
+  raw(() => blades('0', 2700, () => [LEFT[0] + .1 + rnd() * (LEFT[1] - LEFT[0] - .2), LEFT[2] + .1 + rnd() * (LEFT[3] - LEFT[2] - .2)], '#6fae3f', .36));
   const lawnArea = LAWNS.map(([a, b, p, q]) => (b - a) * (q - p)), lawnSum = lawnArea.reduce((a, b) => a + b);
-  raw(() => blades('d', 9000, () => { let k = rnd() * lawnSum, i = 0; while (k > lawnArea[i] && i < LAWNS.length - 1) k -= lawnArea[i++]; const [a, b, p, q] = LAWNS[i]; return [a + .1 + rnd() * (b - a - .2), p + .1 + rnd() * (q - p - .2)]; }, '#6fae3f', .36));
+  raw(() => blades('d', 6300, () => { let k = rnd() * lawnSum, i = 0; while (k > lawnArea[i] && i < LAWNS.length - 1) k -= lawnArea[i++]; const [a, b, p, q] = LAWNS[i]; return [a + .1 + rnd() * (b - a - .2), p + .1 + rnd() * (q - p - .2)]; }, '#6fae3f', .36));
   // Lampu di tiap anak tangga luar
   inside('f1', () => { for (let i = 0; i < flight.steps; i++) {
     let d = 0; while (flight.height(d + .02) < (i + 1) * flight.top / flight.steps) d += .02;
     const p = flight.point(d - .01), y = i * flight.top / flight.steps, w = p.w - .3; bar([p.x + p.uz * w, p.z - p.ux * w], [p.x - p.uz * w, p.z + p.ux * w], y + .11, y + .14, .03, c.lamp);
   } });
-  // Teras tunggu di balkon lantai 2: bangku menghadap taman dan pot tanaman
-  inside('f2', () => { const y = LEVEL[2].y; for (const s of [-1, 1]) {
-    for (const x of [s * 7.9, s * 4.6]) {
+  /** Teras tunggu di balkon depan: bangku menghadap taman dan pot tanaman. */
+  const waiting = f => { const y = LEVEL[f].y; for (const s of [-1, 1]) {
+    for (const x of [s * 8.1, s * 3.75]) {
       box(x - .95, x + .95, y + .4, y + .46, 9.62, 10.06, c.oak); for (const o of [-.75, .75]) box(x + o - .04, x + o + .04, y, y + .4, 9.66, 10.02, c.dark);
-      block(2, x - .95, x + .95, 9.62, 10.06); for (const o of [-.5, .5]) seats.push([2, x + o, 9.86, 2, y]);
+      block(f, x - .95, x + .95, 9.62, 10.06); for (const o of [-.5, .5]) seats.push([f, x + o, 9.86, 2, y]);
     }
-    plant(2, s * 6.25, 9.85); plant(2, s * 7.3, 12.2);
-  } });
+    plant(f, s * 6.75, 9.85); plant(f, s * 7.3, 12.2);
+  } };
+  inside('f2', () => waiting(2));
   /* ---------- Teras balkon depan (fase 't': bisa dihilangkan) ---------- */
-  function terrace(f, fn) {
-    const nb = blockers[f].length, ns = seats.length; at('f' + f, 't', () => raw(fn));
+  function terrace(f, fn, p = 't') {
+    const nb = blockers[f].length, ns = seats.length; at('f' + f, p, () => raw(fn));
     for (const b of blockers[f].slice(nb)) b.optional = true; for (const s of seats.slice(ns)) s[5] = true;
   }
   /** Kursi yang bisa diputar bebas; yaw 0 menghadap +z. rise = tinggi tambahan untuk kursi bar. */
@@ -889,7 +938,6 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     if (rise) put(.36, .03, .03, 0, .28, .17, c.dark);
     seats.push([typeof f === 'number' ? f : 3, x, z, yaw, y + rise]);
   }
-  const roundTable = (f, x, z, r) => { const y = LEVEL[f].y; cyl(x, y, y + .03, z, .28, .28, c.dark, 16); cyl(x, y + .03, y + .7, z, .04, .04, c.dark, 8); cyl(x, y + .7, y + .74, z, r, r, c.oak, 24); block(f, x - r * .8, x + r * .8, z - r * .8, z + r * .8); };
   /** Lantai kayu mengikuti lengkung balkon. */
   const decking = (y, hw, z1, a, b) => flatPoly([[-hw, 12.05], [hw, 12.05], [hw, z1], ...Array.from({ length: 33 }, (_, i) => { const t = i * Math.PI / 32; return [a * Math.cos(t), 13.6 + b * Math.sin(t)]; }).filter(p => p[1] >= z1 - .001), [-hw, z1]], y, c.floor);
   /** Meja bundar teras: n kursi mulai dari sudut a0, laptop di sebagian tempat; lamp = tempat beratap, jadi ada colokan dan lampu gantung. */
@@ -902,12 +950,13 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     }
     if (lamp) pendant(f, x, z);
   }
-  // Lantai 2 depan: teras belajar, lima meja bundar
-  terrace(2, () => {
-    const y = LEVEL[2].y; decking(y + .012, 5.65, 13.6, 4.2, 2.45);
-    [[0, 14.6], [-2.3, 13.25], [2.3, 13.25], [-4.65, 12.95], [4.65, 12.95]].forEach(([x, z], n) => studyTable(2, x, z, .55, 4, Math.PI / 4, n));
-    for (const s of [-1, 1]) plant(2, s * 1.5, 15.45);
-  });
+  /** Teras belajar: lima meja bundar (lantai 2 dan 4). */
+  const studyTerrace = f => {
+    const y = LEVEL[f].y; decking(y + .012, 5.65, 13.6, 4.2, 2.45);
+    [[0, 14.6], [-2.3, 13.25], [2.3, 13.25], [-4.65, 12.95], [4.65, 12.95]].forEach(([x, z], n) => studyTable(f, x, z, .55, 4, Math.PI / 4, n));
+    for (const s of [-1, 1]) plant(f, s * 1.5, 15.45);
+  };
+  terrace(2, () => studyTerrace(2));
   // Lantai 2 belakang: teras bimbingan di depan ruang dosen, empat meja menyusuri pagar lengkung; jalur ke pintu tetap bebas
   terrace(2, () => { [[-2.7, -12.7], [-4.4, -13.95], [-5, -16.05], [-5.7, -18.3]].forEach(([x, z], n) => studyTable(2, x, z, .5, 3, [.4, .9, .5, .1][n], n)); });
   // Lantai 3 belakang (lantai sayap, LEVEL.w): teras tenang untuk tamu rapat/ketua dan lanjutan mentoring. Tidak beratap: tanpa pantry, lampu gantung, atau colokan.
@@ -918,36 +967,73 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     for (const o of [-.65, 0, .65]) plant('w', -3.15, z + o, 1.1); for (const p of [-15.5, -17.5]) plant('w', -5.8, p, 1.2); // pembatas dari jalur jalan dan kaca ruang rapat
     [[-.95, -12.35, Math.PI / 3], [-3.8, -17.2, Math.PI], [-4.2, -19.3, Math.PI]].forEach(([a, b, a0], n) => studyTable('w', a, b, .5, 3, a0, n, false));
   });
-  // Lantai 3: teras kafe, bar menghadap taman di sepanjang pagar lengkung
-  terrace(3, () => {
-    const y = LEVEL[3].y, posts = [[2.29, 15.7], [3.27, 15.2]], arc = (t, a, b) => [a * Math.cos(t), 13.6 + b * Math.sin(t)]; decking(y + .012, 6.2, 14.25, 4.85, 3.1);
+  /** Teras kafe: bar menghadap taman di sepanjang pagar lengkung (lantai 3 dan 5). */
+  const cafeTerrace = f => {
+    const y = LEVEL[f].y, posts = [[2.29, 15.7], [3.27, 15.2]], arc = (t, a, b) => [a * Math.cos(t), 13.6 + b * Math.sin(t)]; decking(y + .012, 6.2, 14.25, 4.85, 3.1);
     const N = 22, t0 = .55, t1 = Math.PI - .55, pts = Array.from({ length: N + 1 }, (_, i) => arc(t0 + (t1 - t0) * i / N, 4.95, 3.2));
-    for (let i = 0; i < N; i++) { bar(pts[i], pts[i + 1], y + 1.02, y + 1.07, .42, c.oak); const [a, b] = [pts[i], pts[i + 1]]; block(3, Math.min(a[0], b[0]) - .1, Math.max(a[0], b[0]) + .1, Math.min(a[1], b[1]) - .15, Math.max(a[1], b[1]) + .15); if (i % 3 === 0) cyl(a[0], y, y + 1.02, a[1], .03, .03, c.dark, 8); }
+    for (let i = 0; i < N; i++) { bar(pts[i], pts[i + 1], y + 1.02, y + 1.07, .42, c.oak); const [a, b] = [pts[i], pts[i + 1]]; block(f, Math.min(a[0], b[0]) - .1, Math.max(a[0], b[0]) + .1, Math.min(a[1], b[1]) - .15, Math.max(a[1], b[1]) + .15); if (i % 3 === 0) cyl(a[0], y, y + 1.02, a[1], .03, .03, c.dark, 8); }
     cyl(...[pts[N][0], y, y + 1.02, pts[N][1]], .03, .03, c.dark, 8);
-    for (let i = 0; i < 13; i++) { const t = t0 + .06 + (t1 - t0 - .12) * i / 12, [x, z] = arc(t, 4.42, 2.68); if (posts.some(([a, b]) => Math.hypot(Math.abs(x) - a, z - b) < .62)) continue; const [ex, ez] = arc(t, 4.95, 3.2); seatAt(3, x, z, Math.atan2(ex - x, ez - z), c.accent, .28); }
+    for (let i = 0; i < 13; i++) { const t = t0 + .06 + (t1 - t0 - .12) * i / 12, [x, z] = arc(t, 4.42, 2.68); if (posts.some(([a, b]) => Math.hypot(Math.abs(x) - a, z - b) < .62)) continue; const [ex, ez] = arc(t, 4.95, 3.2); seatAt(f, x, z, Math.atan2(ex - x, ez - z), c.accent, .28); }
     for (const s of [-1, 1]) {
-      sofa(3, s * 5.7, 13.15, 1.7, s); seats.push([3, s * 5.6, 12.75, s < 0 ? 0 : 1, y], [3, s * 5.6, 13.5, s < 0 ? 0 : 1, y]);
-      table(3, s * 4.7, 13.15, .55, 1, c.oak, .42); for (const z of [12.75, 13.55]) seatAt(3, s * 3.95, z, s * Math.PI / 2, c.fabric2);
-      roundTable(3, s * 1.45, 13.3, .38); for (const o of [-1, 1]) seatAt(3, s * 1.45 + o * .7, 13.3, -o * Math.PI / 2, c.fabric);
-      plant(3, s * 6.1, 14.05);
+      sofa(f, s * 5.7, 13.15, 1.7, s); seats.push([f, s * 5.6, 12.75, s < 0 ? 0 : 1, y], [f, s * 5.6, 13.5, s < 0 ? 0 : 1, y]);
+      table(f, s * 4.7, 13.15, .55, 1, c.oak, .42); for (const z of [12.75, 13.55]) seatAt(f, s * 3.95, z, s * Math.PI / 2, c.fabric2);
+      roundTable(f, s * 1.45, 13.3, .38); for (const o of [-1, 1]) seatAt(f, s * 1.45 + o * .7, 13.3, -o * Math.PI / 2, c.fabric);
+      plant(f, s * 6.1, 14.05);
     }
-    // Meja saji menempel di dinding Kelas G
-    box(4.3, 7, y, y + 1.05, 9.6, 10.1, c.oak); box(4.2, 7.1, y + 1.05, y + 1.1, 9.55, 10.18, c.wall); box(4.5, 5.1, y + 1.1, y + 1.5, 9.65, 10, c.steel); box(4.6, 5, y + 1.18, y + 1.3, 10, 10.05, c.dark);
-    for (let i = 0; i < 6; i++) cyl(5.5 + i * .2, y + 1.1, y + 1.2, 9.85, .04, .05, i % 2 ? c.accent : c.board, 10); block(3, 4.2, 7.1, 9.5, 10.2);
+    // Meja saji menempel di dinding kelas kanan depan, di samping pintu kacanya
+    box(6.7, 9.4, y, y + 1.05, 9.6, 10.1, c.oak); box(6.6, 9.5, y + 1.05, y + 1.1, 9.55, 10.18, c.wall); box(6.9, 7.5, y + 1.1, y + 1.5, 9.65, 10, c.steel); box(7, 7.4, y + 1.18, y + 1.3, 10, 10.05, c.dark);
+    for (let i = 0; i < 6; i++) cyl(7.9 + i * .2, y + 1.1, y + 1.2, 9.85, .04, .05, i % 2 ? c.accent : c.board, 10); block(f, 6.6, 9.5, 9.5, 10.2);
     // Untaian lampu dari dinding ke pilar dan pagar
     for (const [xa, xb, zb] of [[-5.2, -6, 14], [-2.4, -3.27, 15.1], [0, 0, 16.4], [2.4, 3.27, 15.1], [5.2, 6, 14]]) {
       const p = k => [xa + (xb - xa) * k, y + 2.95 - Math.sin(k * Math.PI) * .4, 9.5 + (zb - 9.5) * k], line = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => new THREE.Vector3(...p(i / 8))));
       add(new THREE.TubeGeometry(line, 24, .008, 4), c.dark); for (let i = 1; i < 12; i++) { const [a, b, e] = p(i / 12); add(new THREE.SphereGeometry(.05, 8, 6), c.lamp, T(a, b - .06, e)); }
     }
+  };
+  terrace(3, () => cafeTerrace(3));
+  /* ---------- Tahap STT ---------- */
+  Object.assign(c, {
+    kerb: road.kerb, metal: M({ color: '#e3e7e4', roughness: .45, metalness: .25 }), sport: M({ color: '#c79a63', roughness: .45 }), court: M({ color: '#b9824a', roughness: .45 }),
+    gable: M({ color: '#cfe6e4', roughness: .08, metalness: .1, transparent: true, opacity: .45, depthWrite: false }), net: M({ color: '#ffffff', transparent: true, opacity: .5, depthWrite: false }), mesh: M({ color: '#dfe9e4', transparent: true, opacity: .13, depthWrite: false }), turf: M({ color: '#4f8a4a' }),
   });
+  crowd.push(...buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, flatPoly, block, hang, rampart, lampPost, YARD, bots }));
+  buildParking({ at, raw, box, cyl, T, add, THREE, mat, c, road, rnd, block, hang, rampart, lampPost, car, motor, paints, ironFence, ironGate, crowd });
+  /** Meja bundar kerja kelompok: 5 orang per meja, stopkontak di tengah, dan proyek yang sedang dikerjakan. */
+  function projectTables(f, spots) {
+    const { y } = LEVEL[f], kit = (x, z, yaw, i) => i ? bots.rover(x, y + .74, z, yaw + .4, c.fabric) : bots.arm(x, y + .74, z, yaw, c.accent);
+    spots.forEach(([x, z], n) => {
+      studyTable(f, x, z, .78, 5, .3, n, false); cyl(x, y, y + .05, z, .42, .42, c.dark, 24); cyl(x, y + .05, y + .7, z, .08, .08, c.dark, 12); cyl(x, y + .74, y + .78, z, .13, .13, c.dark, 18);
+      kit(x + .3, z + .12, .6 + n, n % 2); if (n % 2 === 0) bots.rover(x - .28, y + .74, z - .16, 2 + n, c.accent); panelLight(f, x, z);
+    });
+  }
+  /** Lemari rendah di bawah jendela kiri, dari z0 sepanjang n pintu. */
+  function lowCabinet(f, z0, n) {
+    const { y } = LEVEL[f], z1 = z0 + n * .76; box(-9.72, -9.27, y, y + .86, z0, z1, c.board); box(-9.74, -9.24, y + .86, y + .9, z0, z1, c.oak); block(f, -9.72, -9.24, z0, z1);
+    for (let i = 0; i < n; i++) { const z = z0 + i * .76; box(-9.27, -9.262, y + .06, y + .84, z + .02, z + .74, c.wall); box(-9.262, -9.24, y + .4, y + .56, z + .64, z + .67, c.steel); if (i % 2) bots.rover(-9.5, y + .9, z + .4, RIGHT + .3, i % 4 === 1 ? c.accent : c.fabric); else box(-9.66, -9.34, y + .9, y + 1.08, z + .15, z + .6, c.fabric2); }
+  }
+  // Lab IoT & robotika lantai 3: selebar dua ruang, papan di depan, mesin di belakang, rak di sepanjang dinding
+  inside('f3', () => {
+    const { y } = LEVEL[3]; boardZ(3, -.72, -7.4, 2.6, -1); boardZ(3, -.72, -4.2, 2.6, -1, c.screen);
+    projectTables(3, [[-7.6, -2.95], [-3.9, -2.95], [-5.75, -5.05], [-7.6, -7.15], [-3.9, -7.15]]);
+    for (const [a, b] of [[-7.4, -4.83], [-4.73, -2.15]]) shelf(3, -1.76, a, b, -1, false); for (const [a, b] of [[-9.4, -7.45], [-7.35, -5.4]]) shelf(3, -9.55, a, b, 1, false);
+    lowCabinet(3, -5.1, 5);
+    table(3, -6.2, -9.15, 5.2, .7, c.board); for (const [k, x] of [['printer', -8.3], ['printer', -7.5], ['arm', -6.6], ['arm', -5.7], ['drone', -4.8], ['rover', -4]]) bots[k](x, y + (k === 'drone' ? .82 : .74), -9.15, 0, k === 'arm' && x > -6 ? c.accent : undefined);
+    seats.push([3, -5.8, -1.15, 3, y, false, true, true]); // dosen di depan papan
+  });
+  for (const f of [4, 5]) crowd.push(...buildUpper(f, { projectTables, lowCabinet, at, raw, box, cyl, c, LEVEL, STAIR, seats, wall, block, table, chair, plant, shelf, pendant, panelLight, wallScreen, boardZ, desk, classSide, classBack, lecturers, loft, toiletShared, stairs, spiralTurn, bridge, AISLE, studyTable, bots, pipeBlue, inox }));
+  // Teras depan lantai 4 dan 5 mengikuti tema lantai 2 (belajar) dan 3 (kafe); orangnya masuk crowd supaya hanya ada saat lantainya dibangun
+  for (const F of FOLDS) buildFold(F);
+  for (const [f, p, tp, fn] of [[4, 'k', 'u', studyTerrace], [5, 'l', 'v', cafeTerrace]]) {
+    const first = seats.length; if (f === 4) at('f4', p, () => raw(() => waiting(4))); terrace(f, () => fn(f), tp);
+    const YAW = [RIGHT, -RIGHT, 0, BACK]; crowd.push(...seats.splice(first).map(([, x, z, dir, y, optional], i) => ({ f, x, z, y, extra: i * 7 % 10 > 5, yaw: YAW[dir] ?? dir, optional, phase: p })));
+  }
   // Lampu dinding di balkon
-  for (const f of [2, 3]) at('f' + f, 'd', () => { for (const x of [-7.8, -3, 3, 7.8]) add(new THREE.SphereGeometry(.13, 12, 8), c.lamp, T(x, LEVEL[f].y + 2.4, 6.6)); });
+  for (const [f, p] of [[2, 'd'], [3, 'd'], [4, 'k'], [5, 'l']]) at('f' + f, p, () => { for (const x of [-7.8, -3, 3, 7.8]) add(new THREE.SphereGeometry(.13, 12, 8), c.lamp, T(x, LEVEL[f].y + 2.4, 6.6)); });
 
   { const { ratio, m } = plate('Toilet'), b = new THREE.Mesh(new THREE.BoxGeometry(.2 * ratio, .2, .03), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(2.72, 3.1, -4.62); b.rotation.y = -RIGHT; signs.push(['f1d', b]); } // penunjuk lorong bawah tangga
   { const { ratio, m } = plate('Pos satpam'), b = new THREE.Mesh(new THREE.BoxGeometry(.2 * ratio, .2, .03), [c.frame, c.frame, c.frame, c.frame, m, m]); b.position.set(-3.07, 2.2, 27.24); signs.push(['sited', b]); }
 
   /* ---------- Lampu titik (tanpa bayangan; jumlahnya tetap agar shader tidak dikompilasi ulang) ---------- */
-  const lights = [...[[1, 2.9], [2, 6.9], [3, 11.1]].flatMap(([f, y]) => [[-6, y, f === 1 ? 7 : 4, f], [6, y, f === 1 ? 7 : 4, f], [0, y, -6.6, f], [-9.4, y, -16, f]]), [0, 3.4, 22, 0]].map(([x, y, z, floor]) => {
+  const lights = [...[[1, 2.9], [2, 6.9], [3, 11.1]].flatMap(([f, y]) => [[-6, y, f === 1 ? 7 : 4, f], [6, y, f === 1 ? 7 : 4, f], [0, y, -6.6, f], [-9.4, y, -16, f]]), [-5.5, 15.4, 2, 4], [5.5, 15.4, 2, 4], [0, 3.4, 22, 0]].map(([x, y, z, floor]) => {
     const l = new THREE.PointLight('#ffd49a', 0, floor ? 17 : 18, 1.5); l.position.set(x, y, z); l.userData.floor = floor; return l;
   });
 
@@ -955,5 +1041,6 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
   /** Rak gelas yang menjadi pintu rahasia; digerakkan building.js saat pemain mendekat. */
   const secret = capture(() => { shelf(1, SECRET.x, SECRET.z0 + .02, SECRET.z1 - .02, -1, false); });
   for (const x of [-1.6, 9]) { const l = new THREE.PointLight('#ffc87a', 0, 9, 1.6); l.position.set(x, 1.95, -19.9); l.userData = { floor: 0, court: true }; lights.push(l); } // cahaya hangat tenda angkringan, hanya saat buka malam
-  return { secret, seats, freeSlots, make: { car: i => capture(() => car(0, 0, 0, paints[i % 5])), motor: i => capture(() => motor(0, 0, 0, paints[(i * 2) % 5])), arm: side => capture(() => { for (let k = 0; k < 6; k++) { const a = side * (.12 + k * .38), b = side * (.5 + k * .38); box(-.03, .03, -.045, .045, Math.min(a, b), Math.max(a, b), k % 2 ? c.flagWhite : c.flagRed); } }) }, signs, lights, lamp: c.lamp, pane: c.pane };
+  for (const x of [-30, -14]) { const l = new THREE.PointLight('#fff1d8', 0, 34, 1.3); l.position.set(x, 8, -50); l.userData = { floor: 0, dome: true }; lights.push(l); }
+  return { secret, seats, crowd, freeSlots, make: { drone: () => capture(() => bots.drone(0, 0, 0, 0)), rover: () => capture(() => bots.rover(0, 0, 0, 0)), car: i => capture(() => car(0, 0, 0, paints[i % 5])), motor: i => capture(() => motor(0, 0, 0, paints[(i * 2) % 5])), arm: side => capture(() => { for (let k = 0; k < 6; k++) { const a = side * (.12 + k * .38), b = side * (.5 + k * .38); box(-.03, .03, -.045, .045, Math.min(a, b), Math.max(a, b), k % 2 ? c.flagWhite : c.flagRed); } }) }, signs, lights, lamp: c.lamp, pane: c.pane };
 }
