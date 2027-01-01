@@ -18,14 +18,26 @@ export function sebut(list) {
 export const BAY_BUS = { x: -16, nose: 26.7, x0: -18, x1: -12, lane: 30.7 };
 /** Jalur samping untuk parkir rombongan: tepi = sisi badan yang merapat ke benteng (sisa ± 25 cm), moncong terdepan, dan batas belakang; sela = jarak antar kendaraan. Bukaan lahan parkir tetap kosong. */
 const SISI = { tepi: -17.74, depan: -1.2, belakang: -26.05, sela: .6 };
-export const MAKS = 4;
+export const MAKS = 6; // jumlah kendaraan yang disiapkan; di jalur samping paling banyak 4
+/** Tempat parkir rombongan di tepi kiri jalan Gedung 2: [moncong terdepan, batas belakang]. Lajur kanannya tetap kosong supaya bus kampus bisa lewat, dan mulut parkir belakang tidak tertutup. */
+const RUAS = [8.5, -37.9];
+/** Dua bus milik universitas, disimpan berdampingan di ujung belakang jalan Gedung 2. jalur = pergeseran ke samping [z awal, z akhir, x awal, x akhir] yang diikuti sumbu belakang; letaknya sebelum digeser TOUR_UNI, seperti jalur tour. */
+export const BUS_KAMPUS = [-18.6, -14.2].map((x, i) => ({ kind: 'besar', slot: { x, nose: -55, gerbang: -15.9, jalur: [[-63.7, i ? -55.7 : -39.2, x, -13.65], [7, 19, -13.65, -15.9]] } }));
+/** Tahap universitas: rombongan memakai gerbang dan jalan Gedung 2, yang ukurannya sama dengan jalur kiri, hanya digeser sejauh ini. */
+export const TOUR_UNI = -33;
 /** Atur tempat parkir rombongan, urut dari yang masuk paling awal. Bila jalur samping tidak cukup, satu kendaraan berhenti di jalur gerbang kiri (depan = true). null = tidak muat. */
-export function susun(list) {
+export function susun(list, uni = false) { // uni = jalan Gedung 2: lebih panjang, jadi tidak perlu tempat di jalur gerbang
+  const urut = l => [...l].sort((a, b) => TOUR[b].length - TOUR[a].length), total = l => l.reduce((n, k) => n + TOUR[k].length, 0) + SISI.sela * Math.max(0, l.length - 1);
+  if (uni) {
+    if (list.length > MAKS || total(list) > RUAS[0] - RUAS[1]) return null; const slots = []; let nose = RUAS[0];
+    for (const k of urut(list).reverse()) { slots.unshift({ kind: k, slot: { x: SISI.tepi + TOUR[k].width / 2, nose, awal: RUAS[0] } }); nose -= TOUR[k].length + SISI.sela; }
+    return { slots, depan: false };
+  }
   const isi = [...list].sort((a, b) => TOUR[b].length - TOUR[a].length), panjang = l => l.reduce((n, k) => n + TOUR[k].length, 0) + SISI.sela * Math.max(0, l.length - 1), muat = l => panjang(l) <= SISI.depan - SISI.belakang;
   let depan = null; if (!muat(isi)) { const i = isi.map((_, i) => i).reverse().find(i => muat(isi.filter((_, j) => j !== i))); if (i === undefined) return null; [depan] = isi.splice(i, 1); }
   const slots = []; let nose = SISI.depan; for (const k of [...isi].reverse()) { slots.unshift({ kind: k, slot: { x: SISI.tepi + TOUR[k].width / 2, nose } }); nose -= TOUR[k].length + SISI.sela; }
   if (depan) slots.push({ kind: depan, slot: { x: BAY_BUS.x, nose: BAY_BUS.nose } });
-  return slots.length > MAKS ? null : { slots, depan: !!depan };
+  return slots.length > 4 ? null : { slots, depan: !!depan };
 }
 /** Gerbang geser: lebar daun, posisi tertutup tiap daun, dan tempat menumpuknya di dalam pagar saat terbuka. Urutan: kiri (masuk), tengah (antar jemput), kanan (keluar), lalu pintu pejalan kaki. */
 export const GATE_Z = 27.32;
@@ -39,10 +51,12 @@ export function tourPath({ length, width, wb, fo, radius }, slot) {
     const want = Math.PI / 2 - h <= k * k * R + .001 ? .002 : 1 / R; k += Math.max(-STEP / (2 * R), Math.min(STEP / (2 * R), want - k));
     h += k * STEP; x += Math.sin(h) * STEP; z += Math.cos(h) * STEP; turn.push([x, z, h]);
   }
-  const start = BAY_BUS.lane - z; for (let q = slot.nose - wb - fo; q < start; q += STEP) { // bergeser halus antara jalur gerbang dan tepi benteng; sudah lurus sebelum sampai tempat parkir terdepan
-    const t = Math.max(0, Math.min(1, (q - SISI.depan + wb + fo) / 12)), d = BAY_BUS.x - slot.x; pts.push([slot.x + d * (1 - Math.cos(Math.PI * t)) / 2, q, Math.atan(d * Math.PI * Math.sin(Math.PI * t) / 24)]);
+  const start = BAY_BUS.lane - z, X = slot.gerbang ?? BAY_BUS.x, awal = (slot.awal ?? SISI.depan) - wb - fo, jalur = slot.jalur ?? [[awal, awal + 12, slot.x, X]];
+  for (let q = slot.nose - wb - fo; q < start; q += STEP) { // bergeser halus antara jalur gerbang dan tempat parkirnya
+    let x = slot.x, miring = 0; for (const [a, b, xa, xb] of jalur) { const t = Math.max(0, Math.min(1, (q - a) / (b - a))); if (!t) break; x = xa + (xb - xa) * (1 - Math.cos(Math.PI * t)) / 2; miring = (xb - xa) * Math.PI * Math.sin(Math.PI * t) / (2 * (b - a)); }
+    pts.push([x, q, Math.atan(miring)]);
   }
-  pts.push(...turn.map(([a, b, c]) => [BAY_BUS.x + a, start + b, c]));
+  pts.push(...turn.map(([a, b, c]) => [X + a, start + b, c]));
   return { step: STEP, pts: pts.map(([a, b, c]) => ({ x: a + Math.sin(c) * MID, z: b + Math.cos(c) * MID, hx: Math.sin(c), hz: Math.cos(c) })) };
 }
 

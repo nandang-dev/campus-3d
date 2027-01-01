@@ -15,19 +15,19 @@ const inPoly = (pts, x, z) => {
 const inRect = ([x0, x1, z0, z1], x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
 
 /** areas: { [lantai]: { rects, polys } } = daerah yang boleh dipijak. */
-export function createWalk({ phaseOn, flight, camera, canvas, stick, areas, rise, zoneName, onZone, onExit }) {
+export function createWalk({ phaseOn, steps = () => null, flight, camera, canvas, stick, areas, rise, zoneName, onZone, onExit }) {
   const keys = new Set(), pos = { x: 0, z: 0 }, joy = { x: 0, y: 0 };
   let active = false, floor = 1, yaw = 0, pitch = 0, drag = null, room, zone, eye = 0, climb = 0, spin = null, step = null; // step: jarak naik di tangga luar, null = tidak di sana; spin: posisi di tangga putar dalam putaran (0 = lantai 1, terakhir = atap); climb: lantai bawah dari tangga yang sedang dinaiki, 0 = tidak di tangga
 
   /** Nomor lantai atap, naik sesuai jumlah lantai tambahan. */
   const top = () => 4 + options.up;
-  const free = (x, z) => {
+  const free = (x, z, only) => { // only: di atas tangga masjid, hanya pagar tangganya yang menghalangi, bukan kendaraan di bawahnya
     const a = areas[floor];
     if (!a.rects.some(r => inRect(r, x, z)) && !a.polys.some(p => inPoly(p, x, z))) return false;
     if (a.lines?.some(l => segDist(l, x, z) < .42)) return false; // pagar & benteng
     const near = ([x0, x1, z0, z1], x, z) => x > x0 - RADIUS && x < x1 + RADIUS && z > z0 - RADIUS && z < z1 + RADIUS;
     // perabot teras hanya menghalangi bila ditampilkan, dan tidak mengurung pemain yang sedang berdiri di tempatnya
-    return !(floor === top() ? blockers.roof : blockers[floor]).some(b => phaseOn(b.phase) && near(b, x, z) && !(b.optional && (!options.teras || near(b, pos.x, pos.z))));
+    return !(floor === top() ? blockers.roof : blockers[floor]).some(b => phaseOn(b.phase) && (!only || b.phase === only) && near(b, x, z) && !(b.optional && (!options.teras || near(b, pos.x, pos.z))));
   };
   /* Tangga U: jalur A (dekat zA) naik menjauhi koridor, jalur B (dekat zB) berbalik ke lantai atas. */
   const onStair = (x, z) => x > STAIR.x0 && x < STAIR.x2 && z > STAIR.zB && z < STAIR.zA;
@@ -73,6 +73,12 @@ export function createWalk({ phaseOn, flight, camera, canvas, stick, areas, rise
   function move(x, z) {
     if (step !== null) return moveFlight(x, z);
     if (enterFlight(x, z)) return;
+    const s = steps(x, z, floor), was = steps(pos.x, pos.z, floor); // tangga masjid: dihitung sebagai lantai bawahnya (lo) sampai puncaknya, lalu pindah ke lantai di atasnya
+    if (s !== null) {
+      if (was === null && (floor === s.lo ? s.s > .15 : s.s < .85)) return; // hanya lewat kaki atau puncaknya
+      const f = floor; floor = s.lo; if (!free(x, z, s.s > .3 ? 'T' : null)) { floor = f; return; } pos.x = x; pos.z = z; return;
+    }
+    if (was !== null && was.s > .85 && floor === was.lo) { floor++; if (!free(x, z)) { floor--; return; } pos.x = x; pos.z = z; return; }
     const near = polar(x, z);
     if (spin !== null || near.r < SPIRAL.r) return moveSpiral(x, z);
     if (near.r < SPIRAL.fin + .24 && Math.abs(near.a) > SPIRAL.door) return; // sirip luar tangga putar

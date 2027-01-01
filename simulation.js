@@ -49,8 +49,8 @@ export function createDay({ programs, env }) {
     const rows = [
       ['kelas', 'Ruang kelas', kelas, env.classes.length, 'ruang'], ['lab', 'Lab', lab, env.labs.length, 'ruang'],
       ['pustaka', 'Perpustakaan', orang.pustaka, env.cap.pustaka, 'kursi'], ['makan', 'Kafe & food court', orang.makan, env.cap.makan, 'kursi'],
-      ['teras', 'Teras', orang.teras, env.cap.teras, 'kursi'], ['musala', 'Musala', Math.min(orang.musala, env.cap.musala), env.cap.musala, 'orang'],
-      ['toilet', 'Toilet', present * (siang ? .08 : .04) + warga * .03, 25 + 4 * env.up, 'bilik'], ['dosen', 'Meja dosen', kerja ? dosen : 0, 15 + 12 * env.up, 'meja'],
+      ['teras', 'Teras', orang.teras, env.cap.teras, 'kursi'], ['musala', env.masjid ? 'Masjid & musala' : 'Musala', Math.min(orang.musala, env.cap.musala), env.cap.musala, 'orang'],
+      ['toilet', 'Toilet', present * (siang ? .08 : .04) + warga * .03, (25 + 4 * env.up) * (env.gedung ?? 1) + (env.toilet ?? 0), 'bilik'], ['dosen', 'Meja dosen', kerja ? dosen : 0, (15 + 12 * env.up) * (env.gedung ?? 1), 'meja'],
       ['motor', 'Parkir motor', present * A.motor, env.motor, 'petak'], ['mobil', 'Parkir mobil', (kerja ? dosen * A.mobilDosen + 2 : 0) + warga * .1, env.mobil, 'petak'],
     ].filter(r => r[0] !== 'teras' || r[3]).map(([id, label, n, cap, unit]) => {
       const val = Math.round(n), pakai = cap ? val / cap : val ? 9 : 0, r = { id, label, val, cap, unit, level: pakai > 1 ? 2 : pakai > .85 ? 1 : 0 };

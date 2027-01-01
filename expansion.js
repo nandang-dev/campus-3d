@@ -34,8 +34,9 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
 
   /* ---------- Lahan & pagar ---------- */
   during('site', 'a', () => rampart(YARD.slice(9, 15)));
+  during('site', 'O', () => rampart([[PLOT.x, PLOT.back], [PLOT.x, PLOT.front]])); // dibuka saat lahan universitas menyambung
   during('site', 's', () => {
-    rampart([YARD[9], [YARD[9][0], PLOT.back], [PLOT.x, PLOT.back], [PLOT.x, PLOT.front]]);
+    rampart([YARD[9], [YARD[9][0], PLOT.back], [PLOT.x, PLOT.back]]);
     flatPoly([YARD[9], [YARD[9][0], PLOT.back], [PLOT.x, PLOT.back], [PLOT.x, PLOT.front], [2.8, -27.8], [3.5, -33.6], [1.8, -37.6], [0, -44.4]], .012, c.lawn);
     box(PLOT.x + 1, 3.4, -.1, .024, -30, -27.95, road.paver);              // jalan kaki sepanjang depan dome, dari penyeberangan parkiran
     box(-1.2, 2.2, -.1, .023, -44.4, -30, road.paver); box(-1.2, .9, -.1, .023, z0, -44.4, road.paver); // sisi parkiran: jalur keluar samping
