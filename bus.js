@@ -19,10 +19,10 @@ export const BAY_BUS = { x: -16, nose: 26.7, x0: -18, x1: -12, lane: 30.7 };
 /** Jalur samping untuk parkir rombongan: tepi = sisi badan yang merapat ke benteng (sisa ± 25 cm), moncong terdepan, dan batas belakang; sela = jarak antar kendaraan. Bukaan lahan parkir tetap kosong. */
 const SISI = { tepi: -17.74, depan: -1.2, belakang: -26.05, sela: .6 };
 export const MAKS = 6; // jumlah kendaraan yang disiapkan; di jalur samping paling banyak 4
-/** Tempat parkir rombongan di tepi kiri jalan Gedung 2: [moncong terdepan, batas belakang]. Lajur kanannya tetap kosong supaya bus kampus bisa lewat, dan mulut parkir belakang tidak tertutup. */
-const RUAS = [8.5, -37.9];
-/** Dua bus milik universitas, disimpan berdampingan di ujung belakang jalan Gedung 2. jalur = pergeseran ke samping [z awal, z akhir, x awal, x akhir] yang diikuti sumbu belakang; letaknya sebelum digeser TOUR_UNI, seperti jalur tour. */
-export const BUS_KAMPUS = [-18.6, -14.2].map((x, i) => ({ kind: 'besar', slot: { x, nose: -55, gerbang: -15.9, jalur: [[-63.7, i ? -55.7 : -39.2, x, -13.65], [7, 19, -13.65, -15.9]] } }));
+/** Tempat parkir rombongan di tepi kiri jalan Gedung 2: [moncong terdepan, batas belakang]. Lajur kanannya tetap kosong supaya bus kampus bisa lewat, dan kedua penyeberangan (ujung selasar dan depan dome) tidak tertutup. */
+const RUAS = [9.72, -27.72];
+/** Dua bus milik universitas, disimpan berdampingan di ujung belakang jalan Gedung 2. jalur = pergeseran ke samping [z awal, z akhir, x awal, x akhir] yang diikuti sumbu belakang; letaknya sebelum digeser TOUR_UNI, seperti jalur tour. Geserannya landai supaya moncong tidak berayun ke jalan kaki di samping dome. */
+export const BUS_KAMPUS = [-18.6, -14.2].map((x, i) => ({ kind: 'besar', slot: { x, nose: -55, gerbang: -15.9, jalur: [[-63.7, i ? -45 : -36.6, x, -13.65], [7, 19, -13.65, -15.9]] } }));
 /** Tahap universitas: rombongan memakai gerbang dan jalan Gedung 2, yang ukurannya sama dengan jalur kiri, hanya digeser sejauh ini. */
 export const TOUR_UNI = -33;
 /** Atur tempat parkir rombongan, urut dari yang masuk paling awal. Bila jalur samping tidak cukup, satu kendaraan berhenti di jalur gerbang kiri (depan = true). null = tidak muat. */

@@ -7,7 +7,7 @@ export const PARK = { x: [-18.2, -31, -45], z0: -27.8, z1: 7.5 };
 /** Palang parkir, sama untuk semua fase: masuk di ujung jalur gerbang kiri, keluar setelah kolong tangga. x, z = tiang palang; yaw = arah palang (0 = +z); tap = mesin, di sisi kanan jalur tepat di sisi sopir. */
 export const GATE = { in: { x: -14.32, z: 17.6, yaw: -Math.PI / 2, long: 3.55, tap: [-14.22, 20.1], face: -Math.PI / 2 }, out: { x: -9.75, z: 18.75, yaw: 2.42, long: 4.15, tap: [-11.25, 17.12], face: 2.5 } };
 const BAY = 2.6, TOP = 7.2, bayZ = i => TOP - (i + .5) * BAY;            // 13 petak dari depan ke belakang
-const OPEN = { front: [.5, 6], back: [-25.45, -23.6] };                 // bukaan ke jalur samping: mobil keluar masuk di depan, yang belakang hanya selebar motor
+const OPEN = { front: [1.9, 7.3], back: [-25.45, -23.6] };                 // bukaan ke jalur samping: mobil keluar masuk di depan, yang belakang hanya selebar motor
 
 /** Petak yang dipakai mobil simulasi: [tahap minimal, x lorong, x petak, z]. */
 export const MOVING = [[2, -38, -42.4, bayZ(7)], [2, -38, -33.3, bayZ(5)], [2, -38, -42.4, bayZ(6)], [2, -38, -33.3, bayZ(3)], [1, -23.8, -28.7, bayZ(4)], [1, -23.8, -28.7, bayZ(6)]];
@@ -19,7 +19,7 @@ export const LOTS = [{ motor: 27, mobil: 12 }, { motor: 93, mobil: 19 }, { motor
 
 export const PARKING_ROOMS = [
   { id: 'palang', floor: 1, name: 'Palang masuk', desc: 'Mobil dan motor yang mau parkir masuk lewat gerbang kiri, tap kartu atau ambil tiket di sini, lalu lurus ke jalur samping. Dari gerbang ke palang ada 10 meter, jadi 2 mobil bisa antre di dalam pagar, dan di belakang palang masih ada ruang untuk mobil keluar yang berbelok ke kolong tangga. Palang keluar ada setelah kolong tangga, jadi kolong itu hanya dilewati kendaraan keluar. Tamu tanpa kartu atau uang elektronik membayar tunai ke petugas parkir di palang keluar. Pengantar masuk lewat gerbang tengah dan keluar lewat gerbang kanan tanpa kena palang.', rect: [-18.2, -14.2, 15.5, 22], spawn: [-15.4, 23.6], look: [-15.8, 17.5] },
-  { id: 'parkir-1', floor: 1, phase: '1', name: 'Parkir tahap 1', desc: 'Tambahan 66 petak motor dan 7 petak mobil. Motor di satu deret beratap, di blok belakang, dan di ujung deret mobil. Jalur samping tetap dua lajur (± 6 m): masuk di sisi parkir, keluar di sisi gedung. Saat acara besar, satu lajurnya dipakai menjajarkan dua bus dan mobil lewat di lajur sebelahnya. Petak mobil serba guna: garis kecilnya membagi satu petak untuk 3 motor, jadi kalau motor membeludak muat 21 motor lagi. Mobil masuk dan keluar dari bukaan depan karena lorongnya cukup untuk putar balik; motor punya bukaan sendiri di belakang.', rect: [-31, -18.2, -27.8, 7.5], spawn: [-22.6, 2.6], look: [-24, -12] },
+  { id: 'parkir-1', floor: 1, phase: '1', name: 'Parkir tahap 1', desc: 'Tambahan 66 petak motor dan 7 petak mobil. Motor di satu deret beratap, di blok belakang, dan di ujung deret mobil. Jalur samping tetap dua lajur (± 6 m): masuk di sisi parkir, keluar di sisi gedung. Saat acara besar, satu lajurnya dipakai menjajarkan dua bus dan mobil lewat di lajur sebelahnya. Petak mobil serba guna: garis kecilnya membagi satu petak untuk 3 motor, jadi kalau motor membeludak muat 21 motor lagi. Mobil masuk dan keluar dari bukaan depan karena lorongnya cukup untuk putar balik; motor punya bukaan sendiri di belakang, yang ditutup setelah ada masjid.', rect: [-31, -18.2, -27.8, 7.5], spawn: [-22.6, 2.6], look: [-24, -12] },
   { id: 'parkir-2', floor: 1, phase: '2', name: 'Parkir tahap 2', desc: 'Tambahan 16 petak mobil dan 44 petak motor, sebagian besar beratap di belakang. Dua petak mobil di depan tahap 1 dibuka menjadi jalan penghubung.', rect: [-45, -31, -27.8, 7.5], spawn: [-37, 4.6], look: [-38, -12] },
 ];
 
@@ -68,8 +68,8 @@ export function buildParking({ at, raw, box, cyl, T, add, THREE, mat, c, road, r
   };
   const post = (x, z, h) => { cyl(x, 0, h, z, .045, .045, c.steel, 10); block(1, x - .05, x + .05, z - .05, z + .05); };
   /** Blok motor beratap di pagar belakang: dua deret mengapit lorong 1,9 m; gap = celah masuk dari lorong mobil. */
-  const rearMotors = (x0, n, gap, only = null) => { // only: nomor petak di deret belakang yang digambar di fase lain
-    for (const [z, t] of [[-26.5, 0], [-22.6, 1]]) for (let i = 0; i < n; i++) { if (only !== null && (only < 0 ? !t && i === ~only : t || i !== only)) continue; const x = x0 + i * .8; if (t && Math.abs(x - gap) < .75) continue; box(x - .4, x + .4, .024, .032, z - 1, z + 1, road.paver); for (const e of [-.4, .4]) box(x + e - .02, x + e + .02, .03, .04, z - 1, z + 1, road.line); if ((i + t * 2) % 6 !== 4) motor(x, z, i % 2 ? Math.PI / 2 : -Math.PI / 2, paints[(i * 3 + t + 1) % 5]); }
+  const rearMotors = (x0, n, gap, only = null, mulai = 0) => { // only: nomor petak di deret belakang yang digambar di fase lain
+    for (const [z, t] of [[-26.5, 0], [-22.6, 1]]) for (let i = mulai; i < n; i++) { if (only !== null && (only < 0 ? !t && i === ~only : t || i !== only)) continue; const x = x0 + i * .8; if (t && Math.abs(x - gap) < .75) continue; box(x - .4, x + .4, .024, .032, z - 1, z + 1, road.paver); for (const e of [-.4, .4]) box(x + e - .02, x + e + .02, .03, .04, z - 1, z + 1, road.line); if ((i + t * 2) % 6 !== 4) motor(x, z, i % 2 ? Math.PI / 2 : -Math.PI / 2, paints[(i * 3 + t + 1) % 5]); }
   };
   const rearRoof = (x0, n, r0, r1) => {
     for (let i = 0; i <= n; i += i + 4 > n && i < n ? n - i : 4) { const x = x0 - .4 + i * .8; post(x, -27.5, 3); post(x, -21.52, 2.6); }
@@ -77,26 +77,32 @@ export function buildParking({ at, raw, box, cyl, T, add, THREE, mat, c, road, r
   };
   /** Deret motor di tepi jalur samping, petak i0 sampai sebelum i1. */
   const sideMotors = (i0, i1) => { for (let i = i0; i < i1; i++) { const z = -.4 - i * .8; box(-21.1, -18.96, .03, .04, z - .42, z - .38, road.line); if (i % 5 !== 3 && i !== 12) motor(-20.05, z, i % 2 ? 0 : Math.PI, paints[(i * 3) % 5]); } };
-  // Hilang selama masjid ada: semua atap motor (sudah terlindung pelat masjid), ujung belakang deret motor tahap 1, tiga petak mobil tahap 2, dan satu petak motor di tiang sudut
-  on('W', () => { sideMotors(16, 26); for (let i = 0; i < 6; i++) post(-18.92, -i * 4, 2.85); post(-18.92, -20.8, 2.85); roof('x', -21.4, 2.6, -18.92, 2.9, -20.95, .15); rearRoof(-30.5, 15, X1, -18.3); });
+  const pagarHijau = (a, b) => { box(-19.1, -18.7, 0, .6, a, b, c.hedge); block(1, -19.1, -18.7, a, b); };
+  // Hilang selama masjid ada: semua atap motor (sudah terlindung pelat masjid), ujung belakang deret motor tahap 1 dan tiga petak di blok belakangnya, tiga petak mobil tahap 2, dan satu petak motor di tiang sudut
+  on('T', () => { box(-21.4, -18.3, -.1, .03, -28, z0 + .3, c.path); }); // sudut belakang dipakai tangga masjid; motor lewat bukaan depan bersama mobil
+  on('W', () => { pagarHijau(-27.6, OPEN.back[0]); sideMotors(25, 26); rearMotors(-30.5, 15, -23.8, null, 12); for (let i = 0; i < 6; i++) post(-18.92, -i * 4, 2.85); post(-18.92, -20.8, 2.85); roof('x', -21.4, 2.6, -18.92, 2.9, -20.95, .15); rearRoof(-30.5, 15, X1, -18.3); });
   on('X', () => { cars(X2 + .6, -40.4, 2, 4, 1, 2); rearMotors(-44.5, 17, -38, 0); rearRoof(-44.5, 17, X2 + .15, X1); });
   on('1', () => {
     box(X1, X0, -.1, .022, z0, z1, road.drive);
     // Satu deret motor beratap menghadap lorong mobil; jalur samping di belakangnya tetap dua lajur
-    for (const [a, b] of [[OPEN.back[1], -21.1], [-27.6, OPEN.back[0]]]) { box(-19.1, -18.7, 0, .6, a, b, c.hedge); block(1, -19.1, -18.7, a, b); }
+    pagarHijau(OPEN.back[1], -21.1);
     box(-21.1, -18.96, .024, .034, -20.8, 0, road.paver); box(-18.96, -18.76, 0, .16, -20.8, 0, road.kerb); block(1, -18.96, -18.76, -20.8, 0);
-    sideMotors(0, 16);
+    sideMotors(0, 25);
     for (const z of [-3, -14]) { mark(-17, z, 0); mark(-14.1, z, Math.PI); } for (let z = -20; z < 0; z += 2.4) line(-15.6, -15.5, z, z + 1.2); // lajur kiri: masuk di sisi parkir, keluar di sisi gedung
     // Deret mobil serba guna di sisi kiri; mobil putar balik di lorong lalu keluar lewat bukaan depan lagi
-    cars(X1, -26.4, 2, 10, 1, 1, BIKES); split(X1, -26.4, 2, BIKES - 1); rearMotors(-30.5, 15, -23.8);
-    lane(-23.8); mark(-19.8, 3.7, Math.PI / 2); mark(-19.8, 1.4, -Math.PI / 2);
+    cars(X1, -26.4, 2, 10, 1, 1, BIKES); split(X1, -26.4, 2, BIKES - 1); rearMotors(-30.5, 12, -23.8);
+    lane(-23.8); mark(-20.2, 5.8, Math.PI / 2); mark(-20.2, 3.4, -Math.PI / 2);
     lampPost(-26, 7);
     hang('Parkir motor', -23.7, 2.42, -21.24, .34, 0, 'site1');
     hang('Parkir tahap 1', -28.6, 1.9, 7.2, .34, Math.PI, 'site1');
     // Penyeberangan dari lahan parkir ke jalur jalan kaki di sisi gedung, menuju ramp dan lobi
+    box(-13, -12.05, 0, .06, 4.4, 12.6, c.path); for (const z of [6.6, 7.8]) { cyl(-12.9, 0, .8, z, .05, .05, c.accent, 10); block(1, -12.95, -12.85, z - .05, z + .05); }
+    mark(-14.15, 3.2, Math.PI);
+  });
+  on('i', () => { // setelah ada selasar universitas, penyeberangannya pindah ke ujung selasar
     for (let x = -17.9; x < -13.1; x += .5) box(x - .14, x + .14, .04, .06, 4.7, 6.1, road.line);
-    box(-13, -12.05, 0, .06, 4.4, 12.6, c.path); for (let z = 6.6; z < 9.5; z += 1.2) { cyl(-12.9, 0, .8, z, .05, .05, c.accent, 10); block(1, -12.95, -12.85, z - .05, z + .05); }
-    mark(-16.75, 10.4, 0); mark(-14.15, 3.2, Math.PI); for (let z = 6.4; z < 11; z += 1.2) line(-15.45, -15.35, z, z + .6);
+    cyl(-12.9, 0, .8, 9, .05, .05, c.accent, 10); block(1, -12.95, -12.85, 8.95, 9.05);
+    mark(-16.75, 10.4, 0); for (let z = 6.4; z < 11; z += 1.2) line(-15.45, -15.35, z, z + .6);
   });
   on('3', () => { // hanya tahap 1: di tahap 2 ujung depan ini jadi jalan penghubung
     cars(X1, -26.4, 0, 1, 1, 1); split(X1, -26.4, 0, 1); hang('Mobil / motor', X1 + .35, 1.9, -7, .34, Math.PI / 2, 'site3');

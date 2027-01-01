@@ -17,21 +17,20 @@ const rentang = (b, x1, z0, z1) => [[uz, b * ux, -x1, x1], [-ux, b * uz, z0, z1]
 /** Pelat persegi utuh [x0, x1, z0, z1] menutupi kedua tahap parkir; lubangnya hanya untuk dua tangga. */
 const DECK = [-44.9, -18.35, -27.5, 7.5], T_ = .2;
 const RIM = [[DECK[0], DECK[3]], [DECK[1], DECK[3]], [DECK[1], DECK[2]], [DECK[0], DECK[2]]];
-/** Tangga [x0, x1, z kaki, z puncak]. */
-const STAIRS = [[-44.45, -42.35, 1.9, -5.6], [-21.05, -18.95, -14.4, -21.6]], STEPS = 25;
+/** Tangga [x0, x1, z kaki, z puncak]: yang depan dari selasar, yang belakang langsung dari jalan kaki di depan dome. */
+const STAIRS = [[-44.45, -42.35, 1.9, -5.6], [-21.05, -18.95, -27.3, -20.1]], STEPS = 25;
 /** Pagar lubang tangga, terbuka hanya di puncaknya. */
-const WELLS = [[[-44.55, 1.9], [-42.25, 1.9], [-42.25, -5.6]], [[-18.8, -14.4], [-21.15, -14.4], [-21.15, -21.6]]];
+const WELLS = [[[-44.55, 1.9], [-42.25, 1.9], [-42.25, -5.6]], [[-21.15, -27.36], [-21.15, -20.1]]];
 /** Tiang berbaris lurus; baris dan kolom terluar rata dengan tepi pelat, jadi tiap sudut pelat tepat di atas tiang. */
 const COLUMNS = [DECK[0] + T_, -34.5, -27.7, DECK[1] - T_].flatMap(x => [DECK[3] - T_, -.6, -8.4, -16.2, -21.3, DECK[2] + T_].map(z => [x, z]));
 /** Pilar keliling bawah, memakai model pilar dan lengkungan gedung utama. Angkanya letak pilar di tiap sisi; jaraknya mengikuti garis petak parkir. */
 const SISI = {
   depan: [-44.7, -42.15, -39.6, -37.05, -34.5, -32.25, -29.95, -27.7, -25.4, -23.1, -20.8, -18.55],
-  belakang: [-44.7, -42.5, -40.1, -37.7, -34.5, -32.1, -30.1, -27.7, -25.3, -22.9, -20.5, -18.55],
+  belakang: [-44.7, -42.5, -40.1, -37.7, -34.5, -32.1, -30.1, -27.7, -25.5, -23.4, -21.3, -18.55],
   samping: [-.6, -3.2, -5.8, -8.4, -11, -13.6, -16.2, -18.75, -21.3],
 };
-/** Bukaan kendaraan di sisi kanan: mobil di depan, motor di belakang. Selain itu semua lengkungan diisi kerawang. */
-const KANAN = [7.3, 6.35, .1, ...SISI.samping, -23.2, -25.8, -27.3], BUKA_KANAN = [6.35, -23.2];
-const KIRI = [...SISI.samping, -24.3, -27.3];
+/** Bukaan kendaraan di sisi kanan hanya satu, di depan dan lebar, untuk mobil dan motor. Jangan tambah bukaan kecil di tengah: motor yang keluar dari balik kerawang tidak terlihat mobil di jalur samping. */
+const KIRI = [...SISI.samping, -24.3, -27.3], KANAN = [7.3, 1.9, ...KIRI], BUKA_KANAN = [7.3]; // gerbang kanan dan kiri sama: dari pilar sudut sampai z 1,9
 /** Ukiran bintang delapan yang sambung-menyambung; s = ukuran satu motif di kanvas. */
 const ukir = (g, s, garis, tebal) => {
   const bintang = (x, y, R, q = .7654) => { g.beginPath(); for (let i = 0; i <= 16; i++) { const a = i * Math.PI / 8, k = i % 2 ? R * q : R; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * k, y + Math.sin(a) * k); } g.closePath(); g.stroke(); };
@@ -75,7 +74,7 @@ const ATAS = SAF.flatMap(b => Array.from({ length: 61 }, (_, i) => [(i - 30) * .
 /** Lantai bawah di tahap 2: tangga dan tiang balkon mengambil beberapa tempat. */
 const bebas = ([a, b]) => { const [x, z] = lokal(a, b); return !(Math.abs(x) > NAIK.x - .4 && z < NAIK.z0 + .4 && z > NAIK.z1 - .4) && !(Math.abs(x) > 6.9 && z > NAIK.z0 - .2 && z < 3.2) && // jalan dari pintu ke tangga wanita
   TIANG.every(([u, w]) => Math.hypot(x - u, z - w) > .5); };
-export const MASJID = { kapasitas: SPOTS.length, kapasitas2: SPOTS.filter(bebas).length + ATAS.length, toilet: WC.bilik * 2, mobil: 3, motor: 2, area: RIM };
+export const MASJID = { kapasitas: SPOTS.length, kapasitas2: SPOTS.filter(bebas).length + ATAS.length, toilet: WC.bilik * 2, mobil: 3, motor: -1, area: RIM };
 
 /** Posisi di tangga masjid: { lo: lantai bawahnya, s: 0 = kaki, 1 = puncak }, null = di luar tangga. Tangga ke lantai atas hanya ada di tahap 2. */
 export function masjidStep(x, z, floor, dua) {
@@ -104,7 +103,7 @@ const U_ = [[-X, -Z], [X, -Z], [X, VD], [VX, VD], [VX, VZ], [-VX, VZ], [-VX, VD]
 export const MASJID_ATAS = { poly: U_, lines: [...U_.map((p, i) => [p, U_[(i + 1) % U_.length]]), ...KAKI.slice(0), ...SUSUR, ...[-1, 1].map(s => [L(s * NAIK.x, NAIK.z0), L(s * X, NAIK.z0)])] };
 export const MASJID_ROOMS = [
   { id: 'wudu-masjid', floor: 2, phase: 'T', name: 'Wudu dan toilet masjid', desc: 'Toilet pria dan wanita terpisah, empat bilik masing-masing, dengan keran wudu di dalamnya. Ada juga deretan keran wudu terbuka di sebelahnya.', rect: [WC.x0, WC.x1, WC.z0, WC.z1], spawn: [-41.5, -22.3], look: [-41.5, -26] },
-  { id: 'masjid', floor: 2, phase: 'c', name: 'Masjid', desc: `Masjid di atas parkiran, di antara kedua gedung dan dekat jalan raya supaya warga juga mudah datang. Bangunannya kotak sejajar gedung dan bagian dalamnya ruang kosong tanpa tembok. Mihrabnya dari lemari custom yang bisa digeser, jadi saf dan area imam tinggal mengikuti arah kiblat di lokasi. Perabot masjid disimpan di lemari dan di baliknya. Di dalamnya muat ${SPOTS.length} orang, dengan saf wanita di belakang sekat rendah; serambinya dipakai saat Jumat. Naiknya lewat dua tangga dari parkiran. Yang memakai kursi roda salat di musala lantai 1, yang punya ramp.`, rect: [C[0] - X, C[0] + X, C[1] - Z, C[1] + Z], spawn: P(0, -3.9), look: P(0, 6) },
+  { id: 'masjid', floor: 2, phase: 'c', name: 'Masjid', desc: `Masjid di atas parkiran, di antara kedua gedung dan dekat jalan raya supaya warga juga mudah datang. Bangunannya kotak sejajar gedung dan bagian dalamnya ruang kosong tanpa tembok. Mihrabnya dari lemari custom yang bisa digeser, jadi saf dan area imam tinggal mengikuti arah kiblat di lokasi. Perabot masjid disimpan di lemari dan di baliknya. Di dalamnya muat ${SPOTS.length} orang, dengan saf wanita di belakang sekat rendah; serambinya dipakai saat Jumat. Naiknya lewat dua tangga: di depan dari selasar tengah, di belakang langsung dari jalan kaki di depan dome. Yang memakai kursi roda salat di musala lantai 1, yang punya ramp.`, rect: [C[0] - X, C[0] + X, C[1] - Z, C[1] + Z], spawn: P(0, -3.9), look: P(0, 6) },
   { id: 'masjid', floor: 2, phase: 'f', name: 'Masjid lantai bawah', desc: `Ruang salat utama untuk ${SPOTS.filter(bebas).length} orang. Setelah lantai atas jadi, saf wanita pindah ke atas dan sekatnya tidak diperlukan lagi. Mihrab, lemari, dan saf tetap bisa digeser mengikuti arah kiblat.`, rect: [C[0] - X, C[0] + X, C[1] - Z, C[1] + Z], spawn: P(0, -3.9), look: P(0, 6) },
   { id: 'masjid-atas', floor: 3, phase: 'f', name: 'Masjid lantai atas', desc: `Balkon berbentuk U untuk ${ATAS.length} jemaah wanita, menghadap ruang kosong di bawah kubah supaya imam tetap terlihat. Naiknya lewat dua tangga sendiri, tepat di samping pintu depan kiri dan kanan.`, luas: 2 * X * (Z + VZ) + 2 * (X - VX) * (VD - VZ), rect: [C[0] - X, C[0] + X, C[1] - Z, C[1] + Z], spawn: L(0, -8.4), look: L(0, 6) },
 ];
@@ -128,8 +127,8 @@ export function buildMasjid({ at, raw, box, cyl, add, T, THREE, mat, c, road, bl
     }
     for (let i = 0; i < 9; i++) { const z = 1.45 - i * .82; box(-42.25, -40.3, .024, .034, z - .39, z + .39, road.paver); if (i % 4 !== 2) motor(-41.28, z, i % 2 ? 0 : PI, paints[(i * 3 + 1) % 5]); } // tiga petak mobil di samping tangga jadi petak motor
     for (const x of [-38, -23.8]) for (const z of [4, -3, -10, -17, -24.5]) box(x - .08, x + .08, D - .68, D - .63, z - 1, z + 1, c.lamp);
-    for (const [x, z, ry] of [[-43.4, 2.02, 0], [-21.2, -13.8, -PI / 2]]) hang('Naik ke masjid', x, 2.75, z, .3, ry, 'siteT');
-    for (const x of [-44.2, -42.6]) cyl(x, 2.9, D - .6, 1.98, .03, .03, c.frame, 8); cyl(-21.12, 2.9, D - .6, -13.8, .03, .03, c.frame, 8); for (const x of [-23.7, -37.7]) cyl(x, 2.55, D - .6, -21.27, .03, .03, c.frame, 8); // gantungan papan, pengganti atap motor
+    for (const [x, z, ry] of [[-43.4, 2.02, 0], [-20, -27.45, PI]]) hang('Naik ke masjid', x, 2.75, z, .3, ry, 'siteT');
+    for (const x of [-44.2, -42.6]) cyl(x, 2.9, D - .6, 1.98, .03, .03, c.frame, 8); for (const x of [-20.8, -19.2]) cyl(x, 2.9, D - .6, -27.41, .03, .03, c.frame, 8); for (const x of [-23.7, -37.7]) cyl(x, 2.55, D - .6, -21.27, .03, .03, c.frame, 8); // gantungan papan, pengganti atap motor
   });
 
   /* ---------- Keliling bawah: pilar, lengkungan bergerigi, dan kerawang bintang ---------- */
@@ -146,12 +145,13 @@ export function buildMasjid({ at, raw, box, cyl, add, T, THREE, mat, c, road, bl
   on('site', () => {
     const pilar = new Map(); for (const [list, f] of [[SISI.depan, t => [t, depan]], [SISI.belakang, t => [t, belakang]], [KANAN, t => [kanan, t]], [[...KIRI, 7.3, 1.9], t => [kiri, t]]]) for (const t of list) pilar.set(f(t).join(), f(t));
     for (const [x, z] of pilar.values()) column(x, z, 0, TOP, c.wall, T_);
-    baris('x', depan, 1, SISI.depan); baris('x', belakang, -1, SISI.belakang); baris('z', kanan, 1, KANAN, BUKA_KANAN); baris('z', kiri, -1, [1.9, ...KIRI]);
+    baris('x', depan, 1, SISI.depan.slice(1)); baris('x', belakang, -1, SISI.belakang, [-21.3]); // ruas terakhir terbuka: pintu tangga dari jalan kaki dome
+    baris('z', kanan, 1, KANAN, BUKA_KANAN); baris('z', kiri, -1, [1.9, ...KIRI]);
     for (const l of [D - .55, D - .1]) for (const [i, [x, z]] of RIM.entries()) { const [u, w] = RIM[(i + 1) % 4], e = .03; box(Math.min(x, u) - e, Math.max(x, u) + e, l, l + .05, Math.min(z, w) - e, Math.max(z, w) + e, c.wall); }
     for (const [x, z, ry, L] of [[(DECK[0] + DECK[1]) / 2, DECK[3] + .012, 0, DECK[1] - DECK[0]], [(DECK[0] + DECK[1]) / 2, DECK[2] - .012, PI, DECK[1] - DECK[0]], [DECK[1] + .012, (DECK[2] + DECK[3]) / 2, PI / 2, DECK[3] - DECK[2]], [DECK[0] - .012, (DECK[2] + DECK[3]) / 2, -PI / 2, DECK[3] - DECK[2]]]) add(new THREE.PlaneGeometry(L, .4), pita, T(x, D - .3, z, ry)); // pita ukiran di tepi lantai
   });
-  at('site', 'Z', () => raw(() => ruas('z', kiri, -1, 1.9, 7.3, true)));
-  at('site', 'Y', () => raw(() => { column(kiri, 4.6, 0, TOP, c.wall, T_); baris('z', kiri, -1, [7.3, 4.6, 1.9]); }));
+  at('site', 'Z', () => raw(() => { ruas('z', kiri, -1, 1.9, 7.3, true); baris('x', depan, 1, SISI.depan.slice(0, 2), [SISI.depan[0]]); })); // pintu dari selasar, lurus ke tangga masjid
+  at('site', 'Y', () => raw(() => { baris('x', depan, 1, SISI.depan.slice(0, 2)); column(kiri, 4.6, 0, TOP, c.wall, T_); baris('z', kiri, -1, [7.3, 4.6, 1.9]); }));
 
   // Dinding berlengkung: shape digambar tegak lalu diputar ke tiap sisi
   const arch = (q, w, y0, spring) => { const r = w / 2; return s => { s.moveTo(q + r, y0); s.lineTo(q + r, spring); s.absarc(q, spring, r, 0, PI, false); s.lineTo(q - r, y0); s.closePath(); return s; }; };

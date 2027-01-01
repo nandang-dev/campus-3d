@@ -93,6 +93,8 @@ export const ALLEY = [[12.05, -11.9], [13.3, -19.7], [16.3, -25.1], [18.6, -32],
 export const LOT = [...ALLEY.slice(0, 8), [1.8, -58.7], [0, -44.4], [1.8, -37.6], [3.5, -33.6], [2.8, -27.8], [-18.2, -27.8], [-18.2, 11], [-12.2, 11], [-12.2, -11]];
 
 /** Garis benteng & pagar depan; juga batas daerah yang bisa dijalani di lantai dasar. */
+/** Letak gapura belakang food court setelah ada lahan dome, dan jarak geser dua gerobak di sebelahnya supaya celahnya pindah ke sana. */
+export const GAPURA_DOME = 1.95, GESER_LAPAK = 1.8;
 export const YARD = [[12.05, 27.72], [12.05, -11.9], ...LOT.slice(1, 14), [-18.2, 27.72]];
 
 /** Isi yang bisa ditampilkan atau dihilangkan pengguna. */
@@ -706,6 +708,8 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
   const TENT = { w: .86, back: -1.2, ridge: -.1, front: 1.25, low: 2, top: 2.6, eave: 2.12 };
   /** Pilihan pemakai lain (food court Gedung 2): fase saat buka / tutup dan cara mendaftarkan tempat duduk. */
   const WARGA = { open: 'o', shut: 'x', sit: (...s) => seats.push(s) };
+  /** Dua gerobak di samping gapura belakang. Fase 'j' = badannya, 'g' / 'h' = buka / tutup; kelompoknya digeser building.js saat ada lahan dome. */
+  const GESER = [3, 4], LAPAK = { open: 'g', shut: 'h', sit: (...s) => { s[8] = true; seats.push(s); } };
   function cart(x, z, name, bench, i, { open, shut, sit } = WARGA) {
     const cloth = [c.fabric, c.books[1], c.books[2]][i % 3];
     // Badan gerobak, meja saji, roda, dan penyangga
@@ -735,15 +739,24 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     during('site', open, () => { for (const o of [-.3, .3]) { cyl(x, .77, .8, z + o, .1, .12, c.board, 14); cyl(x + .15, .77, .88, z + o + .12, .03, .035, c.pane, 10); } });
   }
   function foodCourt() {
-    STALLS.forEach(([x, z, name, bench], i) => cart(x, z, name, bench, i));
+    STALLS.forEach(([x, z, name, bench], i) => GESER.includes(i) ? during('site', 'j', () => cart(x, z, name, bench, i, LAPAK)) : cart(x, z, name, bench, i));
     // Pagar tanaman rendah memisahkan pedagang dari jalur mobil
-    for (const [a, b] of [[-4.4, 4.6], [6.6, 12.9]]) { box(a, b, 0, .45, -22.5, -22.25, c.wall); for (let x = a + .13; x < b; x += .25) add(new THREE.IcosahedronGeometry(.18 + rnd() * .04, 0), rnd() < .5 ? c.hedge : mat.leaf, T(x, .58, -22.37)); block(1, a, b, -22.5, -22.25); }
+    const pagar = (a, b, acak) => { box(a, b, 0, .45, -22.5, -22.25, c.wall); for (let x = a + .13; x < b; x += .25) add(new THREE.IcosahedronGeometry(.18 + acak() * .04, 0), acak() < .5 ? c.hedge : mat.leaf, T(x, .58, -22.37)); block(1, a, b, -22.5, -22.25); };
+    /** Gapura belakang dan penyeberangannya, berpusat di x. */
+    const gapura = (x, p) => {
+      box(x - .95, x + .95, 2.6, 2.75, -22.42, -22.32, c.frame); for (const e of [x - .9, x + .9]) { cyl(e, 0, 2.6, -22.37, .045, .045, c.frame, 12); block(1, e - .05, e + .05, -22.42, -22.32); }
+      hang('Food court warga', x, 2.42, -22.44, .3, BACK, 'site' + p); for (let e = x - 1; e < x + 1.1; e += .5) box(e - .14, e + .14, .04, .06, -27.7, -22.6, road.line);
+    };
+    // Sebelum ada lahan dome penyeberangannya menuju parkiran belakang; sesudahnya lurus ke jalan kaki dome
+    let acak = 7; const tetap = () => (acak = acak * 16807 % 2147483647) / 2147483647;
+    during('site', 'a', () => { pagar(-4.4, 4.6, rnd); pagar(6.6, 12.9, rnd); gapura(5.6, 'a'); lampPost(3.45, -28.3); box(.6, 1.9, .022, .036, -25.06, -24.94, road.line); });
+    during('site', 's', () => { const x = GAPURA_DOME; pagar(-4.4, x - 1, tetap); pagar(x + 1, 12.9, tetap); gapura(x, 's'); lampPost(3.2, -30.4); box(3.4, 8.1, -.1, .03, -28.68, -27.8, c.path); box(.6, 3.4, -.1, .03, -27.96, -27.7, c.path); });
     // Meja panjang: enam kursi per meja
     for (const [x, z] of COURT_TABLES) longTable(x, z);
     // Papan nama: gapura ramping di tengah lorong dan di atas jalan ke parkiran
     for (const x of [4.66, 6.54]) { cyl(x, 0, 2.75, -16.45, .045, .045, c.frame, 12); cyl(x, 0, .08, -16.45, .11, .11, c.wall, 12); block(1, x - .06, x + .06, -16.51, -16.39); }
-    box(4.62, 6.58, 2.7, 2.78, -16.49, -16.41, c.frame); box(4.65, 6.55, 2.6, 2.75, -22.42, -22.32, c.frame); for (const x of [4.7, 6.5]) { cyl(x, 0, 2.6, -22.37, .045, .045, c.frame, 12); block(1, x - .05, x + .05, -22.42, -22.32); }
-    hang('Food court warga', 5.6, 2.5, -16.42, .3, 0); hang('Buka 08.00 - 21.00', 5.6, 2.25, -16.42, .16, 0); hang('Food court warga', 5.6, 2.42, -22.44, .3, BACK);
+    box(4.62, 6.58, 2.7, 2.78, -16.49, -16.41, c.frame);
+    hang('Food court warga', 5.6, 2.5, -16.42, .3, 0); hang('Buka 08.00 - 21.00', 5.6, 2.25, -16.42, .16, 0);
     // Wastafel cuci tangan di belakang kotak panel, tempat cuci piring bersama, dan tempat sampah terpilah
     box(7.75, 8.75, .02, 1.75, -14.78, -14.72, c.board); box(7.75, 8.75, .6, .85, -15.1, -14.78, c.board); block(1, 7.7, 8.8, -15.1, -14.7); for (const x of [8, 8.5]) { cyl(x, .851, .856, -14.95, .12, .12, c.steel, 16); box(x - .015, x + .015, 1.02, 1.05, -14.92, -14.78, c.steel); } box(7.85, 8.65, 1.15, 1.65, -14.79, -14.78, c.screen);
     box(12.15, 12.75, .02, .9, -18.45, -17.45, c.steel); for (const z of [-18.2, -17.7]) box(12.25, 12.65, .9, .91, z - .18, z + .18, c.dark); block(1, 12.1, 12.8, -18.45, -17.45);
@@ -775,7 +788,7 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     for (const [z0, y0, z1, y1] of [[back, low, ridge, top], [ridge, top, front, eave]]) { const L = Math.hypot(z1 - z0, y1 - y0), g = new THREE.BoxGeometry(w * 2 + .04, .02, L + .02); g.rotateX(-Math.atan2(y1 - y0, z1 - z0)); add(g, m, T(x, (y0 + y1) / 2, z + (z0 + z1) / 2)); }
     box(x - w, x + w, low - .5, low, z + back - .01, z + back + .01, m); // terpal belakang menjuntai
   };
-  during('c1', 'o', () => STALLS.forEach(([x, z], i) => tent(x, z, i)));
+  during('c1', 'o', () => STALLS.forEach(([x, z], i) => GESER.includes(i) || tent(x, z, i))); during('c1', 'g', () => GESER.forEach(i => tent(STALLS[i][0], STALLS[i][1], i)));
 
   inside('site', () => {
     const lin = curve(LANE_IN), lout = curve(LANE_OUT);
@@ -785,7 +798,7 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     // Marka dua arah, lajur kiri; ry 0 = ke belakang (-z), kepala = ujung panah yang digambar
     const mark = (x, z, ry) => { const g = new THREE.ShapeGeometry(new THREE.Shape(([[-.12, -1], [.12, -1], [.12, .2], [.4, .2], [0, 1], [-.4, .2], [-.12, .2]]).map(q => new THREE.Vector2(...q)))); g.rotateX(-Math.PI / 2); add(g, road.line, T(x, .06, z, ry)); };
     during('site', '0', () => { for (const z of [3, -6, -16]) { mark(-16.75, z, 0); mark(-13.95, z, Math.PI); } });
-    for (const x of [-7.5, 1.5]) { mark(x, -26.3, -Math.PI / 2); mark(x, -23.7, Math.PI / 2); }
+    for (const x of [-7.5, -1.6]) { mark(x, -26.3, -Math.PI / 2); mark(x, -23.7, Math.PI / 2); }
     for (const z of [-34, -42]) { mark(9.5, z, 0); mark(11.8, z, Math.PI); }
     mark(-9.75, 15.6, -2.2); mark(-5.4, 18.75, -1.75); // kolong tangga satu arah: hanya keluar
     cyl(-6.55, 0, 2.3, 14.9, .035, .035, c.steel, 10); hang('Dilarang masuk', -6.55, 2.3, 14.96, .2, .5);
@@ -793,7 +806,7 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     // Jalur samping 6 m, memutar di belakang sayap, lalu masuk ke tanah belakang
     flatPoly(LOT, .012, c.lawn);
     box(-18.2, -12.4, -.1, .022, -27.8, 10.8, road.drive); box(-12.4, 13.2, -.1, .022, -27.8, -22.2, road.drive); box(8.1, 13.2, -.1, .022, -53.2, -27.8, road.drive);
-    during('site', '0', () => { for (let z = 10; z > -20; z -= 2.6) box(-15.36, -15.24, .022, .036, z - 1.3, z, road.line); }); for (let z = -31.5; z > -45; z -= 2.6) box(10.59, 10.71, .024, .04, z - 1.3, z, road.line); for (let x = -12.4; x < 3; x += 2.6) box(x, x + 1.3, .022, .036, -25.06, -24.94, road.line);
+    during('site', '0', () => { for (let z = 10; z > -20; z -= 2.6) box(-15.36, -15.24, .022, .036, z - 1.3, z, road.line); }); for (let z = -31.5; z > -45; z -= 2.6) box(10.59, 10.71, .024, .04, z - 1.3, z, road.line); for (let x = -12.4; x < 0; x += 2.6) box(x, x + 1.3, .022, .036, -25.06, -24.94, road.line);
     // Parkir mobil: 5 petak kiri (petak pertama jadi gudang), 7 petak kanan
     const bay = (x0, x1, z, n, full, face, p0) => {
       box(x0, x1, -.1, .024, z - n * 2.6, z, road.drive);
@@ -897,7 +910,6 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     // Taman
     box(-1.3, 1.3, 0, .05, 21.3, 28, c.path);
     for (let x = -1.2; x < 1.3; x += .5) box(x - .14, x + .14, .04, .06, 17.6, 21.1, road.line); // penyeberangan ke tangga teras
-    for (let x = 4.6; x < 6.7; x += .5) box(x - .14, x + .14, .04, .06, -27.7, -22.6, road.line); // penyeberangan plaza ke parkiran belakang
     // Cabang jalan setapak ke tangga luar, dengan penyeberangan di jalur mobil masuk
     box(-4.5, -1.2, 0, .05, 22.65, 24.15, c.path); box(-9.2, -8.3, 0, .034, 22.65, 24.15, c.path);
     for (let x = -8.1; x < -4.5; x += .5) box(x - .14, x + .14, .04, .06, 22.65, 24.15, road.line);
@@ -911,7 +923,7 @@ export function buildCampus({ at, raw, box, cyl, add, T, M, mat, texture, speckl
     tree(5.6, 24.6, 2.6, 1.4, mat.leaf); during('site', '0', () => { for (const z of [6, -4, -14, -24]) lampPost(-18, z); }); tree(11.2, 18.1, 2.2, 1, mat.leaf);
     for (const [x0, x1, z] of [[1.7, 7.8, 22.1], [-3.8, -1.7, 22.1], [10.7, 11.6, 18.3], [-6.75, -6.05, 15.25]]) for (let i = 0; i < (x1 - x0) * 5; i++) add(new THREE.IcosahedronGeometry(.1 + rnd() * .06, 0), c.books[[0, 2, 4][i % 3]], T(x0 + rnd() * (x1 - x0), .3, z + (rnd() - .5) * .5));
     box(2, 2.44, .56, .62, 23.6, 25.4, c.oak); for (const z of [23.8, 25.2]) box(2.02, 2.42, .15, .56, z - .04, z + .04, c.dark);
-    for (const [x, z] of [[-1.65, 22.4], [1.65, 22.4], [-1.65, 26.6], [1.65, 26.6], [-6, -27.5], [3.45, -28.3], [18.2, -34], [17.6, -45.4]]) lampPost(x, z);
+    for (const [x, z] of [[-1.65, 22.4], [1.65, 22.4], [-1.65, 26.6], [1.65, 26.6], [-11, -27.5], [18.2, -34], [17.6, -45.4]]) lampPost(x, z);
     for (const x of [-8.75, -4.35, 8.4, 12.4]) { box(x - .27, x + .27, 0, 2.3, 27.45, 27.99, c.wall); box(x - .36, x + .36, 2.3, 2.42, 27.36, 28.08, c.accent); add(new THREE.SphereGeometry(.17, 14, 10), c.lamp, T(x, 2.58, 27.72)); } // pilar gerbang
     cyl(-2.8, .1, 8.2, 24.8, .06, .035, c.steel, 10); box(-2.76, -1.1, 7.55, 8.05, 24.79, 24.81, c.flagRed); box(-2.76, -1.1, 7.05, 7.55, 24.79, 24.81, c.flagWhite);
   });

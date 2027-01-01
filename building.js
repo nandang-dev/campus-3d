@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildCampus, blockers, LEVEL, ROOMS, STAIR, ALLEY, LOT, YARD, FLOOR_TITLE, RAMP, CAFE_STEP, SECRET, rails3, options, FOLDS } from './campus.js';
+import { buildCampus, blockers, LEVEL, ROOMS, STAIR, ALLEY, LOT, YARD, FLOOR_TITLE, RAMP, CAFE_STEP, SECRET, rails3, options, FOLDS, GAPURA_DOME, GESER_LAPAK } from './campus.js';
 import { PLOT, inPlot } from './expansion.js';
-import { COURT_SEATS, UNI, UNI_LOTS, inUni } from './university.js';
+import { COURT_SEATS, SELASAR, UNI, UNI_LOTS, inUni } from './university.js';
 import { MASJID, MASJID_ATAS, MASJID_LINES, masjidStep } from './masjid.js';
 import { LOTS, inLot, yardFor } from './parking.js';
 import { createDay } from './simulation.js';
@@ -91,13 +91,13 @@ const scene = new THREE.Scene();
 // c1..c5 = pelat di atas tiap lantai, dipisah supaya bisa dibuka saat melihat isi ruangan.
 const LAYERS = ['site', 'f1', 'c1', 'f2', 'c2', 'f3', 'c3', 'f4', 'c4', 'f5', 'c5', 'roof'];
 // Fase: '' = selalu tampil, 'n' = hanya "Sekarang", 'd' = hanya "Impian".
-const PHASES = ['', 'n', 'd', 't', 'o', 'x', 'a', 's', 'b', 'e', 'r', 'p', '0', '1', '2', '3', '4', '5', '6', '7', 'k', 'q', 'l', 'm', 'u', 'v', 'w', 'y', 'U', 'V', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'W', 'X', 'Y', 'Z', 'c', 'f', ...FOLDS.slice(1).flatMap(f => [f.shut, f.open])]; // 'a' / 's' = Impian tahap akademi / STT, 'b' / 'e' / 'r' = dome untuk olahraga / acara / robotika, 'p' = lahan sebelum diperluas, '0'-'7' = tahap perluasan parkir (lihat PHASE_ON), 'k' / 'q' = lantai 4 dibangun / belum, 'l' = lantai 5 dibangun, 'm' = lantai 4 jadi lantai teratas, 'u' / 'v' = teras lantai 4 / 5, 'w' / 'y' = sekat lab komputer tertutup / terbuka
+const PHASES = ['', 'n', 'd', 't', 'o', 'x', 'a', 's', 'b', 'e', 'r', 'p', '0', '1', '2', '3', '4', '5', '6', '7', 'k', 'q', 'l', 'm', 'u', 'v', 'w', 'y', 'U', 'V', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'W', 'X', 'Y', 'Z', 'c', 'f', 'i', 'g', 'h', 'j', ...FOLDS.slice(1).flatMap(f => [f.shut, f.open])]; // 'a' / 's' = Impian tahap akademi / STT, 'b' / 'e' / 'r' = dome untuk olahraga / acara / robotika, 'p' = lahan sebelum diperluas, '0'-'7' = tahap perluasan parkir (lihat PHASE_ON), 'k' / 'q' = lantai 4 dibangun / belum, 'l' = lantai 5 dibangun, 'm' = lantai 4 jadi lantai teratas, 'u' / 'v' = teras lantai 4 / 5, 'w' / 'y' = sekat lab komputer tertutup / terbuka
 // 'o' / 'x' = food court buka / tutup di Impian
 const bins = Object.fromEntries(LAYERS.flatMap(l => PHASES.map(p => [l + p, new Map()])));
 let layer = 'site', phase = '', sink = null;
 /** Jalankan fn dan kembalikan geometrinya tanpa memasukkannya ke bangunan (untuk benda bergerak). */
 const capture = fn => { const n = blockers[1].length; sink = []; raw(fn); const out = sink; sink = null; blockers[1].length = n; return out; };
-const at = (l, p, fn) => { const o = [layer, phase], n = blockers[1].length, n2 = blockers[2].length; layer = l; phase = p; fn(); [layer, phase] = o; if (p === 'f') for (const b of blockers[2].slice(n2)) b.phase ??= p; if ('asberp01234567kUVMNOPQTWXYZ'.includes(p) && p) { for (const b of blockers[1].slice(n)) b.phase ??= p; } };
+const at = (l, p, fn) => { const o = [layer, phase], n = blockers[1].length, n2 = blockers[2].length; layer = l; phase = p; fn(); [layer, phase] = o; if (p === 'f') for (const b of blockers[2].slice(n2)) b.phase ??= p; if ('asberp01234567kUVMNOPQTWXYZij'.includes(p) && p) { for (const b of blockers[1].slice(n)) b.phase ??= p; } };
 function add(geo, m, matrix) {
   let g = geo.index ? geo.toNonIndexed() : geo.clone();
   if (matrix) g.applyMatrix4(matrix);
@@ -540,12 +540,20 @@ const twin = new THREE.Group(), twins = {}; twin.position.x = UNI.dx; scene.add(
     const g = twins[key] = new THREE.Group(); twin.add(g);
     for (const o of groups[key].children) { const q = o.clone(); if (o.isMesh) q.geometry = trim2(o.geometry); if (dreamOf.has(o)) q.material = dreamOf.get(o); g.add(q); }
   }
-  for (const key of ['sited', 'siteo', 'sitex', 'c1o']) { const g = twins[key] = new THREE.Group(); twin.add(g); for (const o of groups[key].children) if (o.isMesh) { // 'o' / 'x' = gerobak buka / tutup
+  for (const key of ['sited', 'siteo', 'sitex', 'c1o', 'siteg', 'siteh', 'sitej']) { const g = twins[key] = new THREE.Group(); twin.add(g); for (const o of groups[key].children) if (o.isMesh) { // 'o' / 'x' = gerobak buka / tutup
     if (o.position.lengthSq()) { const { x, z } = o.position; if (diHalaman(x, z) || diPlaza(x, z)) g.add(o.clone()); continue; } // papan nama
     const q = saring(o.geometry, (x, y, z) => diPlaza(x, z) || (diHalaman(x, z) && !(o.material === mat.leaf && z < 17.4 && y > 1.2))); if (q.attributes.position.count) { const m = new THREE.Mesh(q, o.material); m.castShadow = o.castShadow; m.receiveShadow = true; g.add(m); }
   } }
-  for (const b of blockers[1].filter(b => !'UQ'.includes(b.phase || '-') && ((b[0] > 3.38 && b[1] < 12 && b[2] > 11.45 && b[3] < 17.4) || (b[0] > -4.46 && b[1] < 8.3 && b[2] > 21.5 && b[3] < 27.4) || (diPlaza(b[0], b[2]) && diPlaza(b[1], b[3]))))) blockers[1].push(Object.assign([b[0] + UNI.dx, b[1] + UNI.dx, b[2], b[3]], { phase: 'U' })); }
-function showTwin() { twin.visible = phaseOn('U'); for (const key in twins) { const { visible, position } = groups[key]; twins[key].visible = visible; twins[key].position.y = position.y; } }
+  for (const b of blockers[1].filter(b => !'UQ'.includes(b.phase || '-') && ((b[0] > 3.38 && b[1] < 12 && b[2] > 11.45 && b[3] < 17.4) || (b[0] > -4.46 && b[1] < 8.3 && b[2] > 21.5 && b[3] < 27.4) || (diPlaza(b[0], b[2]) && diPlaza(b[1], b[3]))))) { const dx = UNI.dx + (b.phase === 'j' ? GESER_LAPAK : 0); blockers[1].push(Object.assign([b[0] + dx, b[1] + dx, b[2], b[3]], { phase: 'U' })); }; }
+function showTwin() { twin.visible = phaseOn('U'); for (const key in twins) { const { visible, position } = groups[key]; twins[key].visible = visible; twins[key].position.set(position.x, position.y, 0); } }
+let lapak = 0;
+/** Geser dua gerobak beserta orang dan penghalangnya, sehingga gapura belakang food court lurus ke jalan kaki dome. */
+function geserLapak() {
+  const x = phaseOn('s') ? GESER_LAPAK : 0, d = x - lapak; if (!d) return; lapak = x;
+  for (const k of ['siteg', 'siteh', 'sitej', 'c1g']) groups[k].position.x = x;
+  for (const b of blockers[1]) if (b.phase === 'j') { b[0] += d; b[1] += d; }
+  life.setLapak(d, x ? GAPURA_DOME : 5.6);
+}
 
 /* ---------- Kamera, cahaya, kontrol ---------- */
 const canvas = document.getElementById('c');
@@ -621,6 +629,8 @@ const PHASE_ON = {
   U: () => state.dream && options.uni, V: () => !PHASE_ON.U(), M: () => PHASE_ON[1]() && !options.uni && !options.masjid, N: () => PHASE_ON[2]() && !options.uni && !options.masjid, // bentengnya digantikan pilar berkerawang di bawah masjid
   O: () => PHASE_ON.s() && !options.uni, P: () => PHASE_ON.U() && !options.shut, Q: () => PHASE_ON.U() && !!options.shut,
   T: () => PHASE_ON[2]() && options.masjid, W: () => PHASE_ON[1]() && !options.masjid, X: () => PHASE_ON[2]() && !options.masjid, // masjid di atas parkiran
+  g: () => PHASE_ON.o(), h: () => PHASE_ON.x(), j: () => PHASE_ON.d(), // dua gerobak yang bergeser saat ada lahan dome
+  i: () => PHASE_ON[1]() && !options.uni, // penyeberangan lama ke Parkir 1, digantikan selasar saat ada lahan universitas
   c: () => PHASE_ON.T() && !options.masjid2, f: () => PHASE_ON.T() && options.masjid2, // masjid satu / dua lantai
   Y: () => PHASE_ON.T() && !options.uni, Z: () => PHASE_ON.T() && options.uni, // sisi kiri bawah masjid: tertutup kerawang / terbuka ke jalan Gedung 2
   R: () => PHASE_ON.U() && state.open, S: () => PHASE_ON.U() && !state.open, // food court Gedung 2 buka / tutup
@@ -632,7 +642,7 @@ const shownFloors = () => walk.active ? ALL : state.floor;
 /** Tampil/sembunyi lapisan sesuai mode, lantai, dan mode jalan. */
 function refresh() {
   if (!options.stt || options.park < 2) options.uni = false; // lahan universitas menyambung ke parkir tahap 2 dan lahan dome
-  if (options.park < 2) options.masjid = false; /* tiangnya berdiri di kedua tahap parkir */ if (!options.masjid) options.masjid2 = false;
+  if (options.park < 2 || !options.stt) options.masjid = false; /* tiangnya berdiri di kedua tahap parkir, tangga belakangnya dari lahan dome */ if (!options.masjid) options.masjid2 = false;
   const up = added(); if (state.floor < ALL && state.floor > 3 + up) state.floor = ALL;
   if (options.bus.length && !susun(options.bus, options.uni)) { options.bus = []; life.setTour([]); } // rombongan yang muat di jalan Gedung 2 belum tentu muat di jalur samping
   life.setUni(options.uni); life.khusus.group.visible = phaseOn('U');
@@ -641,7 +651,7 @@ function refresh() {
   for (const i of [1, 2, 3, 4, 5]) { show['f' + i] = i <= n; show['c' + i] = i < n || (i === n && !open); }
   for (const l of LAYERS) for (const p of PHASES) groups[l + p].visible = show[l] && phaseOn(p);
   for (const p of PHASES) groups['roof' + p].position.y = up * RISE; // atap dan tandon ikut naik
-  showTwin();
+  geserLapak(); showTwin();
   for (const [p, im] of grass) im.visible = phaseOn(p);
   for (const [mesh, now, dream] of swaps) mesh.material = state.dream ? dream : now;
   const uni = phaseOn('U'), wide = uni ? 104 : phaseOn('s') || phaseOn('1') ? 72 : 46, cam = sun.shadow.camera; // lahan STT lebih luas, jangkauan bayangan ikut melebar
@@ -714,7 +724,7 @@ const walk = createWalk({
     if (r) return `Lantai ${f}: ${r.name}`;
     if (options.teras && f > 1 && Math.abs(x) < 6.4 && z > 12) return `Lantai ${f}: Teras ${f % 2 ? 'kafe' : 'belajar'}`;
     if (f > 1 || indoor(x, z)) return `Lantai ${f}: ${Math.abs(x) < 3.4 && z > -9.6 && z < 9.4 ? 'Koridor' : f > 1 ? 'Balkon' : z > 11 ? 'Teras' : 'Selasar'}`;
-    if (options.uni && inUni(x, z)) return z < -33 ? 'Parkir belakang' : x > -45 ? 'Parkir depan' : x > -51 ? 'Jalan Gedung 2' : z < -21.5 ? 'Taman tengah' : 'Halaman Gedung 2';
+    if (options.uni && inUni(x, z)) return z < -33 ? 'Parkir belakang' : x > -45 ? (z < SELASAR.z1 ? 'Selasar tengah' : 'Parkir depan') : x > -51 ? 'Jalan Gedung 2' : z < -21.5 ? 'Taman tengah' : 'Halaman Gedung 2';
     if (inLot(x, z)) return `Parkir tahap ${inLot(x, z)}`;
     if (options.stt && z < -27.8 && x < 1.4) return 'Halaman dome';
     return z > 11.5 ? 'Taman depan' : z < -53.3 ? 'Taman belakang' : z < -45.6 ? 'Parkir motor' : z < -27.8 ? 'Parkir mobil' : x < -12 || z < -22.2 ? 'Jalur samping' : 'Plaza belakang';
@@ -833,14 +843,14 @@ $('uni').onclick = () => {
 };
 /** Masjid berdiri di atas kedua tahap parkir, jadi menyalakannya ikut membuka parkir tahap 2. */
 $('masjid').onclick = () => {
-  options.masjid = !options.masjid; if (options.masjid && options.park < 2) { options.park = 2; life.setStage(2); } dropRoom(); refresh();
+  options.masjid = !options.masjid; if (options.masjid) { options.stt = true; if (options.park < 2) { options.park = 2; life.setStage(2); } } dropRoom(); refresh();
   if (options.masjid && state.floor === ALL) goto('masjid'); else if (!options.masjid && state.view === 'masjid') goto('atas');
 };
 /** Tahap 2: lantai atas masjid. */
 $('masjid2').onclick = () => { options.masjid2 = !options.masjid2; dropRoom(); refresh(); if (state.floor === ALL && !walk.active) goto('masjid'); };
 $('simulasi').onclick = () => setSim(!sim.on);
 $('isi').onclick = () => { const k = Object.keys(DOME_USE); options.dome = k[(k.indexOf(options.dome) + 1) % k.length]; refresh(); };
-$('walk').onclick = () => inside() && state.floor > 1 ? startWalk(null, state.floor) : startWalk(state.view === 'masjid' && phaseOn('T') ? { floor: 1, spawn: [-43.4, 4], look: [-43.4, 0] } : state.view === 'dome' && phaseOn('s') ? { floor: 1, spawn: [-12.5, -28.9], look: [-12.5, -40] } : state.view === 'parkir' ? { floor: 1, spawn: [10.6, -28.6], look: [10.6, -45] } : { floor: 1, spawn: [0, 25.6], look: [0, 0] }); $('exit').onclick = () => walk.exit(); $('close').onclick = () => { state.room = null; setFloor(ALL); goto('depan'); };
+$('walk').onclick = () => inside() && state.floor > 1 ? startWalk(null, state.floor) : startWalk(state.view === 'masjid' && phaseOn('T') ? { floor: 1, spawn: [-43.4, 4], look: [-43.4, 0] } : state.view === 'dome' && phaseOn('s') ? { floor: 1, spawn: [-6.2, -28.9], look: [-6.2, -40] } : state.view === 'parkir' ? { floor: 1, spawn: [10.6, -28.6], look: [10.6, -45] } : { floor: 1, spawn: [0, 25.6], look: [0, 0] }); $('exit').onclick = () => walk.exit(); $('close').onclick = () => { state.room = null; setFloor(ALL); goto('depan'); };
 // Klik (bukan seret) pada bangunan membuka isi lantai tersebut
 const ray = new THREE.Raycaster(), hitBox = new THREE.Box3(), hitAt = V3(0, 0, 0); let press = null;
 canvas.addEventListener('pointerdown', e => { press = e.isPrimary ? [e.clientX, e.clientY] : null; });
