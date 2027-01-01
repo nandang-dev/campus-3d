@@ -6,17 +6,21 @@ import * as THREE from 'three';
 export const PLOT = { x: -45, back: -68, front: -27.8 };
 /** Dome: dinding luar aula, depan lobi, tinggi dinding, dan puncak atap lengkung. */
 export const DOME = { x0: -43.2, x1: -1.2, z0: -66.4, z1: -34, lobby: -30, wall: 4.6, top: 11.4 };
-const COURTS = [-29.8, -11.8], MID = -50.2, FLOOR = .06;                 // sumbu dua lapangan 28 x 15 m, memanjang searah z
-const SIDE = [-23.5, -16.5, -9];                                         // batas ruang di lobi: ganti pria | ganti wanita | lobi
-const STAGE = { x0: -31.2, x1: -11.2, z0: -65.9, z1: -61.4, h: .8 };
+const COURTS = [-30.7, -13.64], MID = -50.2, FLOOR = .06;                 // sumbu dua lapangan 28 x 15 m, memanjang searah z; 2 m bebas ke tribun di kedua sisi dan di antaranya
+const RUANG = [-31.2, -25.7, -18.7, -11.7, -1.35];                             // batas ruang depan: gudang | ganti pria | ganti wanita | lobi
+/** Pintu utama di ujung kanan depan, dekat Gedung 1 dan jauh dari ring; dua pintu di sudut belakang. */
+const DOOR = [-8.2, -4.2], BELAKANG = [[-42, -39.2], [-5.2, -2.4]];
+/** Tribun: [x tepi belakang, arah ke lapangan, jumlah baris]. */
+const TRIBUN = [[-42.9, 1, 3], [-1.5, -1, 3]], BARIS = .88;
+const STAGE = { x0: -32.2, x1: -12.2, z0: -65.9, z1: -61.4, h: .8 };
 const CHAIRS = { rows: 20, blocks: 4, cols: 12, w: .54, d: .9, aisle: 1.8, z: -58.6 };
 
 export const EXPANSION_ROOMS = [
-  { id: 'dome', floor: 1, phase: 's', name: 'Dome', desc: 'Dua lapangan basket ukuran penuh berdampingan dengan tribun. Tombol Dome di atas mengganti isinya: olahraga, acara (panggung dan 960 kursi), atau robotika (lintasan robot, robot sepak bola, labirin, dan area drone berjaring).', rect: [-42.9, -1.5, -66.1, -34.3], spawn: [-12.5, -36], look: [-26, -56] },
-  { id: 'lobi-dome', floor: 1, phase: 's', name: 'Lobi dome', desc: 'Pintu utama dome: meja tiket dan peminjaman lapangan.', rect: [-16.5, -8, -34, -30], spawn: [-12.5, -31], look: [-12.5, -40] },
-  { id: 'ganti-wanita', floor: 1, phase: 's', name: 'Ganti wanita', desc: 'Ruang ganti dengan loker, bangku, dan tiga bilik toilet.', rect: [-23.5, -16.5, -34, -30], spawn: [-17.4, -33.2], look: [-23, -32] },
-  { id: 'ganti-pria', floor: 1, phase: 's', name: 'Ganti pria', desc: 'Ruang ganti dengan loker, bangku, dan tiga bilik toilet.', rect: [-30.5, -23.5, -34, -30], spawn: [-24.4, -33.2], look: [-30, -32] },
-  { id: 'gudang-dome', floor: 1, phase: 's', name: 'Gudang dome', desc: 'Kursi acara, panggung bongkar pasang, bola, dan alat olahraga.', rect: [-36, -30.5, -34, -30], spawn: [-31.4, -33.2], look: [-36, -31] },
+  { id: 'dome', floor: 1, phase: 's', name: 'Dome', desc: 'Dua lapangan basket ukuran penuh berdampingan, dengan tribun di kedua sisi. Pintu utamanya di ujung kanan depan, dekat Gedung 1, dan dua pintu lain di sudut belakang. Tombol Dome di atas mengganti isinya: olahraga, acara (panggung dan 960 kursi), atau robotika (lintasan robot, robot sepak bola, labirin, dan area drone berjaring).', rect: [-42.9, -1.5, -66.1, -34.3], spawn: [-6.2, -36], look: [-22, -54] },
+  { id: 'lobi-dome', floor: 1, phase: 's', name: 'Lobi dome', desc: 'Pintu utama dome: meja tiket dan peminjaman lapangan.', rect: [-11.7, -1.35, -34, -30], spawn: [-6.2, -31], look: [-6.2, -40] },
+  { id: 'ganti-wanita', floor: 1, phase: 's', name: 'Ganti wanita', desc: 'Ruang ganti dengan loker, bangku, dan tiga bilik toilet.', rect: [-18.7, -11.7, -34, -30], spawn: [-17.7, -33], look: [-12.2, -32] },
+  { id: 'ganti-pria', floor: 1, phase: 's', name: 'Ganti pria', desc: 'Ruang ganti dengan loker, bangku, dan tiga bilik toilet.', rect: [-25.7, -18.7, -34, -30], spawn: [-19.6, -33.2], look: [-25.2, -32] },
+  { id: 'gudang-dome', floor: 1, phase: 's', name: 'Gudang dome', desc: 'Kursi acara, panggung bongkar pasang, bola, dan alat olahraga.', rect: [-31.2, -25.7, -34, -30], spawn: [-26.6, -33.2], look: [-31.2, -31] },
 ];
 
 /** Apakah titik ini masuk lahan perluasan? Dipakai untuk menyembunyikan padi tetangga. */
@@ -34,14 +38,15 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
 
   /* ---------- Lahan & pagar ---------- */
   during('site', 'a', () => rampart(YARD.slice(9, 15)));
+  during('site', 'O', () => rampart([[PLOT.x, PLOT.back], [PLOT.x, PLOT.front]])); // dibuka saat lahan universitas menyambung
   during('site', 's', () => {
-    rampart([YARD[9], [YARD[9][0], PLOT.back], [PLOT.x, PLOT.back], [PLOT.x, PLOT.front]]);
+    rampart([YARD[9], [YARD[9][0], PLOT.back], [PLOT.x, PLOT.back]]);
     flatPoly([YARD[9], [YARD[9][0], PLOT.back], [PLOT.x, PLOT.back], [PLOT.x, PLOT.front], [2.8, -27.8], [3.5, -33.6], [1.8, -37.6], [0, -44.4]], .012, c.lawn);
     box(PLOT.x + 1, 3.4, -.1, .024, -30, -27.95, road.paver);              // jalan kaki sepanjang depan dome, dari penyeberangan parkiran
     box(-1.2, 2.2, -.1, .023, -44.4, -30, road.paver); box(-1.2, .9, -.1, .023, z0, -44.4, road.paver); // sisi parkiran: jalur keluar samping
-    for (let x = -18; x < 2.6; x += 2) box(x, x + 1.96, 0, .13, -27.95, -27.8, road.kerb);
-    for (const [x, z] of [[-20.5, -28.15], [-38, -28.15], [-5, -30.4], [-.95, -47], [-.95, -63.5]]) lampPost(x, z);
-    for (const x of [-42, -39.5]) { cyl(x, 0, 2.4, -31.8, .15, .1, mat.bark, 8); block(1, x - .15, x + .15, -31.95, -31.65); for (let i = 0; i < 6; i++) add(new THREE.IcosahedronGeometry(.75, 1), mat.leaf, T(x + (rnd() - .5) * .9, 2.7 + rnd() * .8, -31.8 + (rnd() - .5) * .9)); }
+    for (let x = -18; x < 0; x += 2) box(x, x + 1.96, 0, .13, -27.95, -27.8, road.kerb);
+    for (const [x, z] of [[-26.4, -28.15], [-38, -28.15], [-.45, -30.6], [-.95, -47], [-.95, -63.5]]) lampPost(x, z);
+    for (const x of [-42, -39.5, -36.4, -33.6]) { cyl(x, 0, 2.4, -31.8, .15, .1, mat.bark, 8); block(1, x - .15, x + .15, -31.95, -31.65); for (let i = 0; i < 6; i++) add(new THREE.IcosahedronGeometry(.75, 1), mat.leaf, T(x + (rnd() - .5) * .9, 2.7 + rnd() * .8, -31.8 + (rnd() - .5) * .9)); }
   });
 
   /* ---------- Dome: dinding dan atap ---------- */
@@ -57,42 +62,45 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
       cur = b;
     }
   };
-  const EXIT = [[-62, -59.2], [-41.4, -38.6]], DOOR = [-14.5, -10.5];
   const shell = (y0, y1) => {
-    wallRun('z', x1 - t / 2, z0, z1, EXIT, y0, y1); wallRun('z', x0 + t / 2, z0, z1, [], y0, y1);
-    wallRun('x', z0 + t / 2, x0, x1, [[-40.4, -37.6]], y0, y1);
-    wallRun('x', z1 - t / 2, x0, x1, [[-32.6, -31.2], [-25.6, -24.2], [-18.6, -17.2], DOOR], y0, y1);
+    wallRun('z', x1 - t / 2, z0, z1, [], y0, y1); wallRun('z', x0 + t / 2, z0, z1, [], y0, y1);
+    wallRun('x', z0 + t / 2, x0, x1, BELAKANG, y0, y1);
+    wallRun('x', z1 - t / 2, x0, x1, [[-27.8, -26.4], [-20.8, -19.4], [-18, -16.6], DOOR], y0, y1);
+  };
+  const tribun = ([tepi, arah, n], p = -63.5, q = -37) => {
+    const X = u => tepi + arah * u, kotak = (u, v, y0, y1, a, b, m) => box(Math.min(X(u), X(v)), Math.max(X(u), X(v)), y0, y1, a, b, m);
+    for (let i = 0; i < n; i++) { const a = i * BARIS, h = .45 * (n - i); kotak(a, a + BARIS, 0, h, p, q, c.kerb); kotak(a + .33, a + .73, h, h + .05, p + .1, q - .1, i % 2 ? c.accent : c.fabric2);
+      for (let z = p + .6; z < q - .5; z += .62) if (rnd() < .26) crowd.push({ x: X(a + .48), z, y: h - .36, yaw: arah * Math.PI / 2, phase: 's' }); }
+    block(1, Math.min(X(0), X(n * BARIS)), Math.max(X(0), X(n * BARIS)), p, q);
   };
   during('f1', 's', () => {
     shell(0, LOW);
-    box(x0, x1, -.1, FLOOR, z0, z1, c.sport); box(-36, SIDE[2] + 1, -.1, FLOOR - .005, z1, lobby, c.tile);
+    box(x0, x1, -.1, FLOOR, z0, z1, c.sport); box(RUANG[0], RUANG[4], -.1, FLOOR - .005, z1, lobby, c.tile);
     // Lobi, dua ruang ganti, gudang
     const f = lobby - t / 2;
-    wallRun('x', f, -36, -16.5, [], 0, LOW); wallRun('z', -36, z1, lobby, [], 0, LOW); for (const x of [-30.5, -23.5, -16.5]) wallRun('z', x, z1, lobby, [], 0, LOW, c.wall);
-    for (const [a, b] of [[-16.5, DOOR[0]], [DOOR[1], -8]]) { box(a, b, 0, LOW, f - .03, f + .03, c.pane); block(1, a, b, f - .06, f + .06); }
-    box(-8.05, -7.95, 0, LOW, z1, lobby, c.pane); block(1, -8.1, -7.9, z1, lobby);
-    for (const x of [-16.4, DOOR[0], DOOR[1], -8]) box(x - .06, x + .06, 0, LOW, f - .06, f + .06, c.frame);
-    box(-10, -8.5, 0, 1.05, -33, -32.4, c.oak); box(-10.05, -8.45, 1.05, 1.1, -33.05, -32.35, c.board); block(1, -10, -8.5, -33, -32.4); crowd.push({ x: -9.2, z: -33.35, yaw: 0, y: FLOOR, stand: true, phase: 's' });
-    for (const k of [0, 1]) { // ruang ganti pria lalu wanita: loker di dinding belakang aula, bilik di sisi depan
-      const a = -30.5 + k * 7; for (let i = 0; i < 6; i++) box(a + .3 + i * .55, a + .82 + i * .55, FLOOR, 1.9, -33.7, -33.2, i % 2 ? c.accent : c.steel); block(1, a + .3, a + 3.6, -33.7, -33.2);
-      box(a + .5, a + 3.4, .42, .48, -32.6, -32.2, c.oak); for (const x of [a + .7, a + 3.2]) box(x - .04, x + .04, FLOOR, .42, -32.55, -32.25, c.dark); block(1, a + .5, a + 3.4, -32.6, -32.2);
-      for (let i = 0; i <= 3; i++) { const x = a + .25 + i * 1.1; box(x - .02, x + .02, .15, 2.05, -31.5, -30.3, c.accent); block(1, x - .02, x + .02, -31.5, -30.3); if (i < 3) { box(x + .06, x + 1.04, .15, 2.05, -31.52, -31.48, c.accent); block(1, x, x + 1.1, -31.55, -31.45); cyl(x + .55, FLOOR, .46, -30.75, .15, .2, c.board, 14); } }
-      box(a + 4.4, a + 6.4, .78, .86, -30.75, -30.3, c.board); block(1, a + 4.4, a + 6.4, -30.75, -30.3); for (const x of [a + 4.9, a + 5.9]) cyl(x, .86, .89, -30.52, .16, .18, c.steel, 16); box(a + 4.4, a + 6.4, 1.15, 2, -30.33, -30.3, c.pane);
+    wallRun('x', f, RUANG[0], RUANG[3], [], 0, LOW); for (const x of RUANG) wallRun('z', x, z1, lobby, [], 0, LOW, c.wall);
+    for (const [a, b] of [[RUANG[3], DOOR[0]], [DOOR[1], RUANG[4]]]) { box(a, b, 0, LOW, f - .03, f + .03, c.pane); block(1, a, b, f - .06, f + .06); }
+    for (const x of [RUANG[3] + .2, DOOR[0], DOOR[1], RUANG[4] - .2]) box(x - .06, x + .06, 0, LOW, f - .06, f + .06, c.frame);
+    box(-11.2, -9.7, 0, 1.05, -33, -32.4, c.oak); box(-11.25, -9.65, 1.05, 1.1, -33.05, -32.35, c.board); block(1, -11.2, -9.7, -33, -32.4); crowd.push({ x: -10.4, z: -33.35, yaw: 0, y: FLOOR, stand: true, phase: 's' });
+    for (const k of [0, 1]) { // ruang ganti pria, lalu wanita yang dicerminkan: pintunya berdekatan di tengah, di antara kedua ring
+      const a = RUANG[k ? 2 : 1], X = u => k ? a + 7 - u : a + u, kotak = (u, v, y0, y1, p, q, m) => box(Math.min(X(u), X(v)), Math.max(X(u), X(v)), y0, y1, p, q, m), tutup = (u, v, p, q) => block(1, Math.min(X(u), X(v)), Math.max(X(u), X(v)), p, q);
+      for (let i = 0; i < 6; i++) kotak(.3 + i * .55, .82 + i * .55, FLOOR, 1.9, -33.7, -33.2, i % 2 ? c.accent : c.steel); tutup(.3, 3.6, -33.7, -33.2); // loker di dinding aula, bilik di sisi depan
+      kotak(.5, 3.4, .42, .48, -32.6, -32.2, c.oak); for (const u of [.7, 3.2]) kotak(u - .04, u + .04, FLOOR, .42, -32.55, -32.25, c.dark); tutup(.5, 3.4, -32.6, -32.2);
+      for (let i = 0; i <= 3; i++) { const u = .25 + i * 1.1; kotak(u - .02, u + .02, .15, 2.05, -31.5, -30.3, c.accent); tutup(u - .02, u + .02, -31.5, -30.3); if (i < 3) { kotak(u + .06, u + 1.04, .15, 2.05, -31.52, -31.48, c.accent); tutup(u, u + 1.1, -31.55, -31.45); cyl(X(u + .55), FLOOR, .46, -30.75, .15, .2, c.board, 14); } }
+      kotak(4.4, 6.4, .78, .86, -30.75, -30.3, c.board); tutup(4.4, 6.4, -30.75, -30.3); for (const u of [4.9, 5.9]) cyl(X(u), .86, .89, -30.52, .16, .18, c.steel, 16); kotak(4.4, 6.4, 1.15, 2, -30.33, -30.3, c.pane);
     }
-    for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) box(-35.6 + i * .7, -35.1 + i * .7, FLOOR + k * .16, FLOOR + k * .16 + .1, -31, -30.4, c.fabric2); block(1, -35.6, -33, -31, -30.4); // kursi acara bertumpuk
-    box(-35.7, -33.2, FLOOR, 1, -33.7, -33, c.oak); block(1, -35.7, -33.2, -33.7, -33); for (let i = 0; i < 8; i++) add(new THREE.SphereGeometry(.12, 12, 8), c.fabric, T(-35.5 + i * .3, 1.12, -33.35));
-    // Tribun empat baris di sisi kiri
-    for (let i = 0; i < 4; i++) { const a = -42.9 + i * .9, h = .45 * (4 - i); box(a, a + .9, 0, h, -63.5, -37, c.kerb); box(a + .35, a + .75, h, h + .05, -63.4, -37.1, i % 2 ? c.accent : c.fabric2);
-      for (let z = -62.9; z < -37.5; z += .62) if (rnd() < .26) crowd.push({ x: a + .5, z, y: h - .36, yaw: Math.PI / 2, phase: 's' }); }
-    block(1, -42.9, -39.3, -63.5, -37);
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) box(-30.8 + i * .7, -30.3 + i * .7, FLOOR + k * .16, FLOOR + k * .16 + .1, -31, -30.4, c.fabric2); block(1, -30.8, -28.2, -31, -30.4); // kursi acara bertumpuk
+    box(-30.9, -28.4, FLOOR, 1, -33.7, -33, c.oak); block(1, -30.9, -28.4, -33.7, -33); for (let i = 0; i < 8; i++) add(new THREE.SphereGeometry(.12, 12, 8), c.fabric, T(-30.7 + i * .3, 1.12, -33.35));
+    for (const q of TRIBUN) tribun(q);
     for (const x of COURTS) lines(x);
-    for (const z of [-40, -60.6]) hang('Keluar', x1 - t - .03, 2.62, z, .24, -Math.PI / 2, 'f1s');
-    for (const [text, a] of [['Gudang dome', -31.9], ['Ganti pria', -24.9], ['Ganti wanita', -17.9]]) hang(text, a, 2.72, z1 - t - .03, .22, Math.PI, 'f1s');
+    for (const [p, q] of BELAKANG) hang('Keluar', (p + q) / 2, 2.62, z0 + t + .03, .24, 0, 'f1s');
+    box(PLOT.x + .2, .9, -.1, .024, PLOT.back + .2, z0, c.path); box(x1, -1.1, -.1, .024, z0, -44.4, c.path); // jalan keluar dari pintu belakang ke sisi parkiran
+    for (const [text, a] of [['Gudang dome', -27.1], ['Ganti pria', -20.1], ['Ganti wanita', -17.3]]) hang(text, a, 2.72, z1 - t - .03, .22, Math.PI, 'f1s');
   });
   during('c1', 's', () => {
     shell(LOW, wall);
-    wallRun('x', lobby - t / 2, -36, -16.5, [], LOW, 3.5); wallRun('z', -36, z1, lobby, [], LOW, 3.5); box(-16.5, -7.95, LOW, 3.5, lobby - t, lobby, c.wall); box(-8.1, -7.95, LOW, 3.5, z1, lobby, c.wall);
-    box(-36.3, -7.7, 3.5, 3.7, z1, lobby + .3, c.accent); box(-16.3, -8.7, 3.1, 3.25, lobby, lobby + 1.7, c.accent); // atap lobi dan kanopi pintu
+    wallRun('x', lobby - t / 2, RUANG[0], RUANG[4], [], LOW, 3.5); for (const x of [RUANG[0], RUANG[4]]) wallRun('z', x, z1, lobby, [], LOW, 3.5);
+    box(RUANG[0] - .3, RUANG[4] + .3, 3.5, 3.7, z1, lobby + .3, c.accent); box(-11.5, -1.5, 3.1, 3.25, lobby, lobby + 1.7, c.accent); // atap lobi dan kanopi pintu
     // Atap lengkung: busur elips menerus sepanjang aula
     const N = 56, over = .7, arc = (r, h) => Array.from({ length: N + 1 }, (_, i) => { const a = Math.PI * i / N; return [cx + r * Math.cos(a), wall + h * Math.sin(a)]; });
     const outer = arc(R + .5, top - wall), under = arc(R + .3, top - wall - .22).reverse(), ext = (pts, depth, z, m) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), { depth, bevelEnabled: false }); add(g, m, T(0, 0, z)); };
@@ -107,7 +115,7 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
       box(x0, x1, wall - .1, wall + .12, z - .1, z + .18, c.accent);
     }
     for (const x of [-36, -28.7, -15.7, -8.4]) for (const z of [-61, -53.8, -46.6, -39.4]) { const y = wall + (top - wall - .75) * Math.sqrt(1 - ((x - cx) / (R - .3)) ** 2); box(x - .5, x + .5, y - .12, y, z - .2, z + .2, c.lamp); }
-    hang('Dome', -12.5, 4.05, lobby + .02, .62, 0, 'c1s');
+    hang('Dome', -6.2, 4.05, lobby + .02, .62, 0, 'c1s');
   });
 
   /* ---------- Robotika: arena robot di satu lapangan, area drone berjaring di lapangan lain ---------- */
@@ -132,7 +140,7 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
       for (const [dx, dz, e, ry] of [[-2.7, -7, 2, .5], [2.7, -7, 2.6, -.5], [0, -2, 1.7, 0], [-2.9, 3.5, 2.4, .9], [2.5, 3.9, 2, -.9]]) { const x = X + dx, z = Z + dz; add(new THREE.TorusGeometry(.95, .06, 8, 28), c.accent, T(x, e, z, ry)); cyl(x, y, e - .95, z, .04, .06, c.dark, 8); cyl(x, y, y + .03, z, .3, .3, c.dark, 16); block(1, x - .12, x + .12, z - .12, z + .12); }
     }
     for (const [z, kind] of [[-56, 'printer'], [-52.4, 'laptop'], [-48.8, 'arm'], [-45.2, 'laptop']]) { // meja tim di sisi parkiran, tidak menutup pintu darurat
-      const x = -2.3; box(x - .4, x + .4, .74, .79, z - 1.2, z + 1.2, c.oak); for (const o of [-1.1, 1.1]) for (const u of [-.32, .32]) box(x + u - .025, x + u + .025, FLOOR, .74, z + o - .025, z + o + .025, c.dark); block(1, x - .4, x + .4, z - 1.2, z + 1.2);
+      const x = -5.2; box(x - .4, x + .4, .74, .79, z - 1.2, z + 1.2, c.oak); for (const o of [-1.1, 1.1]) for (const u of [-.32, .32]) box(x + u - .025, x + u + .025, FLOOR, .74, z + o - .025, z + o + .025, c.dark); block(1, x - .4, x + .4, z - 1.2, z + 1.2);
       for (const o of [-.6, .6]) { bots[kind](x, .79, z + o, kind === 'laptop' ? -Math.PI / 2 : -Math.PI / 2); teamChair(x - .8, z + o, Math.PI / 2); }
     }
   });
@@ -141,7 +149,7 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
     put(.42, .04, .42, 0, .44, 0, c.fabric2); put(.42, .4, .04, 0, .68, -.19, c.fabric2); for (const a of [-.17, .17]) for (const b of [-.17, .17]) put(.03, .43, .03, a, .215, b, c.dark);
     if (rnd() < .75) crowd.push({ x, z, yaw, y: FLOOR, phase: 'r' });
   }
-  for (const [x, z, yaw] of [[-31.4, -53.3, Math.PI], [-28.4, -53.4, 2.9], [-34.6, -49.8, 1.6], [-25, -49.4, -1.6], [-13, -39.3, Math.PI], [-10.2, -39.3, 3], [-21.6, -46.4, 1.5], [-21.4, -54, 1.7]]) crowd.push({ x, z, yaw, y: FLOOR, stand: true, phase: 'r' });
+  for (const [x, z, yaw] of [[-31.4, -53.3, Math.PI], [-28.4, -53.4, 2.9], [-34.6, -49.8, 1.6], [-25, -49.4, -1.6], [-13, -39.3, Math.PI], [-10.2, -39.3, 3], [-21.6, -46.4, 1.5], [-21.4, -54, 1.7]]) crowd.push({ x: x - .9, z, yaw, y: FLOOR, stand: true, phase: 'r' });
 
   /* ---------- Lapangan ---------- */
   function lines(x) {
@@ -172,9 +180,9 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
   during('f1', 'e', () => {
     const { x0: a, x1: b, z0: p, z1: q, h } = STAGE, { rows, blocks: n, cols, w, d, aisle, z } = CHAIRS;
     box(a, b, 0, h, p, q, c.rug); box(a, b, h, h + .02, p, q, c.floor); block(1, a, b, p, q); for (const x of [a + 1.2, b - 2.6]) for (let i = 0; i < 3; i++) { box(x, x + 1.4, 0, h - .2 - i * .2, q + i * .3, q + .3 + i * .3, c.oak); } for (const x of [a + 1.2, b - 2.6]) block(1, x, x + 1.4, q, q + .9);
-    box(-26.4, -16, 1.6, 5.6, p + .1, p + .25, c.frame); box(-26.2, -16.2, 1.75, 5.45, p + .25, p + .28, c.screen); for (const x of [-26, -16.4]) box(x - .1, x + .1, h, 1.7, p + .1, p + .25, c.frame);
-    box(-24.8, -24.1, h, h + 1.15, -62.7, -62.2, c.oak); crowd.push({ x: -24.45, z: -63.05, yaw: 0, y: h, stand: true, phase: 'e' });
-    for (let i = 0; i < 5; i++) { const x = -20.8 + i * .95; box(x - .28, x + .28, h + .4, h + .48, -63.6, -63.05, c.fabric); box(x - .28, x + .28, h + .48, h + 1.05, -63.68, -63.6, c.fabric); box(x - .22, x + .22, h, h + .4, -63.5, -63.15, c.dark); crowd.push({ x, z: -63.3, yaw: 0, y: h, phase: 'e' }); }
+    box(-27.4, -17, 1.6, 5.6, p + .1, p + .25, c.frame); box(-27.2, -17.2, 1.75, 5.45, p + .25, p + .28, c.screen); for (const x of [-27, -17.4]) box(x - .1, x + .1, h, 1.7, p + .1, p + .25, c.frame);
+    box(-25.8, -25.1, h, h + 1.15, -62.7, -62.2, c.oak); crowd.push({ x: -25.45, z: -63.05, yaw: 0, y: h, stand: true, phase: 'e' });
+    for (let i = 0; i < 5; i++) { const x = -21.8 + i * .95; box(x - .28, x + .28, h + .4, h + .48, -63.6, -63.05, c.fabric); box(x - .28, x + .28, h + .48, h + 1.05, -63.68, -63.6, c.fabric); box(x - .22, x + .22, h, h + .4, -63.5, -63.15, c.dark); crowd.push({ x, z: -63.3, yaw: 0, y: h, phase: 'e' }); }
     for (const x of [a + .8, b - .8]) { box(x - .35, x + .35, h, h + 1.8, -64.6, -64, c.dark); }
     const bw = cols * w, total = n * bw + (n - 1) * aisle, left = (a + b) / 2 - total / 2;
     box((a + b) / 2 - aisle / 2 + .1, (a + b) / 2 + aisle / 2 - .1, FLOOR, FLOOR + .015, q, -36.5, c.fabric);
