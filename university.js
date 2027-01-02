@@ -2,6 +2,7 @@
 // Fase: 'U' = lahan universitas dibeli, 'V' = belum, 'P' / 'Q' = gerbang dibuka / ditutup.
 import { PLOT } from './expansion.js';
 import { PARK } from './parking.js';
+import { POHON_UKM, UKM_ROOMS, buildUkm } from './ukm.js';
 import { BUS_KAMPUS, GATES, GATE_Z, TOUR_UNI } from './bus.js';
 
 /** x = batas kiri lahan; dx = jarak geser gedung kembar dari gedung utama; front = garis pagar depan (meter). */
@@ -30,12 +31,14 @@ export const UNI_BAYS = KEEP.map(i => [-44.2 + (i + .5) * BAY, FRONT.z + DEPTH /
 const count = (a, b, w) => Math.floor((b - a) / w + 1e-6);
 
 /** Nomor petak di kedua deret parkir belakang yang dikosongkan untuk jalan kaki dari parkir motor ke food court. */
-const WALKWAY = 12;
-const BACK_CARS = count(BACK.x0, BACK.x1, BAY) + count(BACK.x0, BACK.c1, BAY) - 2 - MOTOR.length;
+const WALKWAY = 12, MUAT = 1; // MUAT = petak di depan pintu teralis gudang, untuk bongkar muat
+const BACK_CARS = count(BACK.x0, BACK.x1, BAY) + count(BACK.x0, BACK.c1, BAY) - 3 - MOTOR.length;
 /** Petak parkir tambahan, dihitung dari ukuran yang sama dengan gambarnya. */
 export const UNI_LOTS = { motor: BACK.motors.length * 2 * count(BACK.m0, BACK.m1, .8), mobil: BACK_CARS + count(FRONT.x0, FRONT.x1, BAY) - 2 }; // dua petak Parkir 2 jadi jalan tembus
 /** Perluasan food court Gedung 2 sampai parkir belakang. gate = lorong lurus dari parkiran ke plaza. */
 const COURT = { x0: -85, x1: -52.2, z0: -33, z1: -22.5, gate: [-60.4, -58.4] };
+/** Gudang Gedung 2 di ujung kiri food court. pintu = rolling door ke food court (z0..z1), teralis = pintu teralis ke parkir belakang (x0..x1). */
+const GUDANG = { x0: -90.9, x1: -85.3, z0: -32.7, z1: -28.2, pintu: [-30.7, -28.7], teralis: [-88.3, -86] };
 const MENU = ['Bakso', 'Ayam Geprek', 'Pecel Lele', 'Nasi Goreng', 'Sate Padang', 'Gado-gado', 'Batagor', 'Siomay', 'Martabak', 'Dimsum', 'Jus Buah', 'Kopi & Teh', 'Kue Basah'];
 const COURT_TREES = [3, 8]; // sela di deret gerobak kiri untuk pohon
 const COURT_CARTS = [...[0, 1, 2].map(i => -53.3 - i * 1.85), ...Array.from({ length: 12 }, (_, i) => i).filter(i => !COURT_TREES.includes(i)).map(i => -61.5 - i * 1.9)];
@@ -45,17 +48,19 @@ export const COURT_SEATS = COURT_TABLES.length * 6 + COURT_CARTS.length * 3;
 export const inUni = (x, z) => z > PLOT.back && z < UNI.front && x > UNI.x && (x < PLOT.x || (x < PARK.x[0] && z > PARK.z1));
 
 export const UNI_ROOMS = [
-  { id: 'gedung-2', floor: 1, phase: 'U', twin: true, name: 'Gedung 2', desc: 'Gedung kembar dengan susunan ruang dan jumlah lantai yang sama dengan gedung utama. Mode jalan di dalamnya belum tersedia; isinya bisa dilihat di gedung utama.', rect: [UNI.dx - 12, UNI.dx + 12, -12, 12], spawn: [UNI.dx, 20], look: [UNI.dx, 0] },
+  { id: 'gedung-2', floor: 1, phase: 'U', twin: true, name: 'Gedung 2', desc: 'Gedung kembar dengan susunan ruang dan jumlah lantai yang sama dengan gedung utama. Semua ruangnya bisa dimasuki dalam mode jalan, lewat lobi atau tangga luar.', rect: [UNI.dx - 12, UNI.dx + 12, -12, 12], spawn: [UNI.dx, 20], look: [UNI.dx, 0] },
   { id: 'parkir-depan', floor: 1, phase: 'U', name: 'Parkir depan', desc: `Parkir tamu di tepi jalan raya, ${count(FRONT.x0, FRONT.x1, BAY)} petak mobil menghadap selasar pejalan kaki. Masuknya lurus dari lobi Gedung 2 lewat portal, atau tembus dari Parkir tahap 2.`, rect: [-45, -18.2, 12.5, 27.5], spawn: [-43, 15.7], look: [-25, 15.7] },
   { id: 'selasar', floor: 1, phase: 'U', name: 'Selasar tengah', desc: 'Jalur pejalan kaki selebar hampir 5 meter yang menghubungkan Gedung 1 dan Gedung 2, sekaligus halaman depan masjid. Ada atap peneduh, pohon, bangku, dan lampu. Di kedua ujungnya penyeberangan ditinggikan supaya kendaraan melambat. Penyeberangan yang sama ada di belakang, menuju dome.', rect: [-45, -18.2, 7.5, 12.5], spawn: [-44, 11.1], look: [-25, 11.1] },
   { id: 'parkir-belakang', floor: 1, phase: 'U', name: 'Parkir belakang', desc: `Parkir di belakang Gedung 2, sejajar dengan dome: ${BACK_CARS} petak mobil dan ${UNI_LOTS.motor} petak motor beratap. Motor masuk lewat petak paling kanan dan keluar lewat petak paling kiri. Di ujung jalan ada tempat menyimpan dua bus milik universitas. Masuknya lewat portal Gedung 2 atau tembus dari Parkir tahap 2; keluarnya lewat palang keluar Gedung 1.`, rect: [UNI.x, -45, PLOT.back, -33], spawn: [-47, -41], look: [-70, -44] },
   { id: 'lobi-2', floor: 1, phase: 'U', name: 'Jalur lobi Gedung 2', desc: 'Polanya sama dengan Gedung 1: masuk dari gerbang kiri, turunkan penumpang di depan lobi, lalu belok kanan untuk keluar tanpa kena palang. Yang mau parkir jalan lurus ke portal. Gerbang tengah khusus pejalan kaki. Seperti di Gedung 1, ada kafe outdoor di kanan lobi dan ramp kursi roda di kirinya.', rect: [UNI.dx - 8.6, -51, 17.4, 27.5], spawn: [UNI.dx, 24], look: [UNI.dx, 10] },
   { id: 'gerbang-tour', floor: 1, phase: 'U', name: 'Gerbang tour', desc: 'Khusus bus tour dan bus kampus. Gerbang ini tertutup sehari-hari dan hanya terbuka selama bus masuk atau keluar. Bus tour mundur masuk lalu parkir berjajar di tepi kiri jalan, misalnya 5 Elf atau 3 bus besar. Bus kampus lewat di sebelahnya menuju tempat simpannya di ujung belakang.', rect: [-51, -45, 19, 27.6], spawn: [-46, 20], look: [-48, 27] },
   { id: 'foodcourt-2', floor: 1, phase: 'U', name: 'Food court Gedung 2', desc: `Food court utama universitas untuk pedagang warga sekitar, buka 08.00-21.00. Ada ${10 + COURT_CARTS.length} gerobak bertenda dan ${72 + COURT_SEATS} tempat duduk, dari plaza belakang gedung sampai parkir belakang.`, rect: [COURT.x0, COURT.x1, COURT.z0, -12.4], spawn: [UNI.dx + 5.6, -14.3], look: [UNI.dx + 5.6, -20] },
-  { id: 'taman-tengah', floor: 1, phase: 'U', name: 'Taman samping', desc: 'Ruang hijau di samping food court Gedung 2.', rect: [UNI.x, COURT.x0, -33, -22.5], spawn: [-86.2, -27.2], look: [-91, -27.2] },
+  { id: 'gudang-uni', floor: 1, phase: 'U', name: 'Gudang Gedung 2', desc: 'Di ujung kiri food court, khusus barang milik kampus: meja lipat, kursi cadangan, dan alat kebersihan. Pintu lebarnya langsung ke food court, tempat paling ramai. Di belakangnya ada pintu teralis ke parkiran, dengan satu petak khusus bongkar muat.', rect: [GUDANG.x0, GUDANG.x1, GUDANG.z0, GUDANG.z1], spawn: [-86.6, -29.6], look: [-89.5, -31.4] },
+  ...UKM_ROOMS,
+  { id: 'taman-tengah', floor: 1, phase: 'U', name: 'Taman samping', desc: 'Ruang hijau di samping food court Gedung 2.', rect: [UNI.x, COURT.x0, GUDANG.z1, -22.5], spawn: [-86.2, -27.2], look: [-91, -27.2] },
 ];
 
-export function buildUniversity({ at, raw, box, cyl, add, T, THREE, mat, c, road, rnd, block, hang, rampart, lampPost, car, motor, paints, ironFence, tree, crowd, court }) {
+export function buildUniversity({ at, raw, box, cyl, add, T, THREE, mat, c, road, rnd, block, hang, rampart, lampPost, car, motor, paints, ironFence, tree, crowd, court, loft, column, arch, balustrade }) {
   const on = (p, fn) => at('site', p, () => raw(fn)), { x0: r0, x1: r1 } = ROAD;
   const line = (a, b, p, q) => box(a, b, .034, .046, p, q, road.line);
   const mark = (x, z, ry) => { const s = new THREE.Shape([[-.12, -1], [.12, -1], [.12, .2], [.4, .2], [0, 1], [-.4, .2], [-.12, .2]].map(q => new THREE.Vector2(...q))), g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2); add(g, road.line, T(x, .05, z, ry)); }; // ry 0 = ke belakang (-z)
@@ -140,15 +145,15 @@ export function buildUniversity({ at, raw, box, cyl, add, T, THREE, mat, c, road
     box(tx - .25, tx + .25, 0, .12, tz - .1, tz + .4, road.kerb); box(tx - .17, tx + .17, .12, 1.35, tz, tz + .3, c.dark); box(tx - .12, tx + .12, .95, 1.22, tz - .02, tz, c.screen); block(1, tx - .25, tx + .25, tz - .1, tz + .4);
     for (const [x, p, q] of [[r0 - .5, 12.6, l0 - .1], [r0 - 1.35, 22.3, 27.2]]) { box(x, x + .4, 0, .8, p, q, c.hedge); block(1, x, x + .4, p, q); } // yang dekat gerbang mundur sedikit: moncong bus kampus berayun di sini
     hang('Masuk parkir', px, 2.5, pz + .15, .3, -Math.PI / 2, 'siteU'); cyl(px, 1.15, 2.4, pz + .15, .04, .04, c.steel, 8);
-    for (const [x, z] of [[d - 17, 25], [d - 20, 18], [d - 21, 4], [d - 20, -10], [d - 23.5, -22.8]]) tree(x, z, 3, 1.8, mat.leaf);
-    block(1, d - 12, d + 12, -12, 12); block(1, d - 12.1, d - 4, -21.2, -12); block(1, d - 3.2, d + 3.2, 12, 16.4); block(1, d - 14.8, d - 9.5, 12, 21.4); block(1, d - 9.2, d - 2.9, 11.6, 14.5); // badan gedung, sayap, serambi, tangga luar, ramp
+    for (const [x, z] of [...POHON_UKM, [d - 23.5, -22.8]]) tree(x, z, 3, 1.8, mat.leaf);
+    // penghalang badan gedung, tangga, dan ramp disalin dari Gedung 1 di building.js
     // Plaza belakang dan taman samping
     pave(UNI.x + 2, COURT.x0, -28, -26.4); pave(d - 4.4, d + 12.2, -22.5, -11.8, c.path);
-    for (const [x, z] of [[-87.5, -30.8]]) tree(x, z, 2.8, 1.8, mat.leaf);
+    for (let i = 0; i < 18; i++) rnd(); // bekas pohon yang tempatnya dipakai gudang; urutan acak benda lain tidak ikut berubah
     lampPost(-88, -25.8);
     // Parkir belakang
     box(UNI.x + .2, r0, -.1, .022, PLOT.back + .1, -33.1, road.drive);
-    cars(BACK.x0, BACK.c1, BACK.cars[0], .55, [...MOTOR, WALKWAY]); cars(BACK.x0, BACK.x1, BACK.cars[1], .55, [WALKWAY]);
+    cars(BACK.x0, BACK.c1, BACK.cars[0], .55, [...MOTOR, WALKWAY]); cars(BACK.x0, BACK.x1, BACK.cars[1], .55, [WALKWAY, MUAT]);
     for (const x of [-64, -78]) { mark(x, BACK.cars[0] + DEPTH + 1.5, -Math.PI / 2); mark(x, BACK.cars[1] - 1.5, Math.PI / 2); }
     BACK.motors.forEach(motors);
     for (const x of [-88, -72, -60.3]) lampPost(x, -49.2);
@@ -173,7 +178,7 @@ export function buildUniversity({ at, raw, box, cyl, add, T, THREE, mat, c, road
     for (const i of COURT_TREES) { const x = -61.5 - i * 1.9; box(x - .4, x + .4, 0, .3, -31.7, -30.95, c.wall); box(x - .34, x + .34, .3, .32, -31.64, -31.01, mat.soil); block(1, x - .4, x + .4, -31.7, -30.95); tree(x, -31.3, 2.9, .8, mat.leaf); }
     // Pagar tanaman di tepi parkiran dan taman, terputus di lorong dan jalan setapak
     const hedge = (a, b, p, q) => { box(a, b, 0, .45, p, q, c.wall); block(1, a, b, p, q); const X = b - a > q - p, L = X ? b - a : q - p; for (let t = .13; t < L; t += .25) add(new THREE.IcosahedronGeometry(.18 + rnd() * .04, 0), rnd() < .5 ? c.hedge : mat.leaf, T(X ? a + t : (a + b) / 2, .58, X ? (p + q) / 2 : p + t)); };
-    hedge(x0, g0, z0, z0 + .25); hedge(g1, x1, z0, z0 + .25); hedge(x0, x0 + .25, z0 + .25, -28); hedge(x0, x0 + .25, -26.4, -21.2);
+    hedge(x0, g0, z0, z0 + .25); hedge(g1, x1, z0, z0 + .25); hedge(x0, x0 + .25, z0 + .25, GUDANG.pintu[0] - .1); hedge(x0, x0 + .25, -26.4, -21.2);
     // Gapura di ujung lorong dan penyeberangan lewat petak parkir yang dikosongkan
     for (const x of [g0 + .05, g1 - .05]) { cyl(x, 0, 2.7, z0 + .12, .045, .045, c.frame, 12); block(1, x - .05, x + .05, z0 + .07, z0 + .17); } box(g0, g1, 2.62, 2.77, z0 + .07, z0 + .17, c.frame);
     for (const [z, ry] of [[z0 + .06, Math.PI], [z0 + .18, 0]]) hang('Food court warga', (g0 + g1) / 2, 2.42, z, .3, ry, 'siteU');
@@ -186,5 +191,27 @@ export function buildUniversity({ at, raw, box, cyl, add, T, THREE, mat, c, road
     box(-83.6, -81.6, .02, .85, -22, -21.5, c.board); box(-83.6, -81.6, .85, 1.6, -21.55, -21.5, c.board); block(1, -83.6, -81.6, -22, -21.5); for (const x of [-83.2, -82.6, -82]) { cyl(x, .851, .856, -21.8, .12, .12, c.steel, 16); box(x - .015, x + .015, 1.02, 1.05, -21.78, -21.55, c.steel); }
     for (const [i, m] of [c.accent, c.books[2], c.books[1]].entries()) { const x = -81.2 + i * .38; box(x, x + .32, .02, .8, -21.9, -21.55, m); box(x - .02, x + .34, .8, .85, -21.92, -21.53, c.dark); } block(1, -81.22, -80.1, -21.92, -21.53);
   });
+
+  buildUkm({ on, at, raw, box, cyl, add, T, THREE, pave, lampPost, block, hang, crowd, mat, c, loft, column, arch, balustrade });
+
+  // Gudang: dinding dan isinya, atapnya ikut lapisan langit-langit supaya terbuka di tampilan Lantai 1
+  on('U', () => {
+    const { x0: a, x1: b, z0: p, z1: q, pintu: [d0, d1], teralis: [t0, t1] } = GUDANG, H = 2.9, D = 2.4, wall = (x0, x1, z0, z1, y0 = 0) => { box(x0, x1, y0, H, z0, z1, c.wall); if (!y0) block(1, x0, x1, z0, z1); };
+    box(a, b, -.1, .05, p, q, c.path); wall(a, a + .12, p, q); wall(a, b, q - .12, q); wall(b - .12, b, p, d0); wall(b - .12, b, d1, q); wall(b - .12, b, d0, d1, D); pave(b, x0 + .1, d0 - .1, -28, c.path);
+    for (const z of [d0, d1]) box(b - .14, b + .03, 0, D + .06, z - .04, z + .04, c.frame); box(b - .14, b + .03, D, D + .07, d0, d1, c.frame); box(b - .1, b - .04, D - .22, D, d0, d1, c.steel); box(b - .44, b - .13, D, D + .32, d0, d1, c.steel); // rolling door tergulung
+    wall(a, t0, p, p + .12); wall(t1, b, p, p + .12); wall(t0, t1, p, p + .12, D); pave(t0, t1, -33.2, p); for (const x of [t0, t1]) box(x - .04, x + .04, 0, D + .06, p - .03, p + .14, c.frame); box(t0, t1, D, D + .07, p - .03, p + .14, c.frame);
+    // Pintu teralis lipat dua daun: satu tertutup, satu terlipat ke samping
+    const daun = (x0, x1, n) => { for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; box(x - .012, x + .012, .06, D, p + .03, p + .06, c.steel); } for (const y of [.1, .85, 1.6, D - .05]) box(x0, x1, y, y + .035, p + .025, p + .065, c.steel); block(1, x0, x1, p, p + .1); }, m = (t0 + t1) / 2;
+    daun(t0 + .05, m, 10); daun(t1 - .2, t1 - .05, 5); box(m - .03, m + .05, 1.05, 1.25, p + .01, p + .08, c.dark);
+    { const k = BACK.x0 + MUAT * BAY, e = BACK.cars[1]; for (let i = 0; i < 6; i++) box(k + .25, k + BAY - .25, .034, .046, e + .5 + i * .75, e + .62 + i * .75, road.line); } // petak bongkar muat
+    const WARNA = [c.oak, c.accent, c.board, c.path]; let k = 0;
+    const rak = (x0, x1, z0, z1) => { const X = x1 - x0 > z1 - z0, [s, e] = X ? [x0, x1] : [z0, z1]; block(1, x0, x1, z0, z1); for (const x of [x0 + .02, x1 - .02]) for (const z of [z0 + .02, z1 - .02]) box(x - .02, x + .02, .05, 2.45, z - .02, z + .02, c.steel);
+      for (let y = .2; y < 2.1; y += .55) { box(x0, x1, y, y + .04, z0, z1, c.steel); for (let u = s + .06; u < e - .45; u += .56) { const h = y + .24 + (k * 5 % 4) * .05, m = WARNA[k++ * 3 % 4]; X ? box(u, u + .48, y + .04, h, z0 + .05, z1 - .05, m) : box(x0 + .05, x1 - .05, y + .04, h, u, u + .48, m); } } };
+    rak(a + .14, a + .64, p + .2, q - .2); rak(a + .9, t0 - .6, p + .14, p + .64); rak(a + .9, t0 - .5, q - .64, q - .14);
+    for (let i = 0; i < 5; i++) { const x = b - .2 - i * .09; box(x - .04, x, .08, .86, p + .3, d0 - .15, c.oak); } block(1, b - .62, b - .12, p + .2, d0 - .1); // meja lipat disandarkan
+    for (const x of [-88.5, -87.95]) { for (let i = 0; i < 7; i++) box(x, x + .42, .45 + i * .09, .5 + i * .09, q - .6, q - .18, c.fabric2); for (const e of [.02, .4]) for (const z of [q - .58, q - .2]) box(x + e - .015, x + e + .015, .05, .45, z - .015, z + .015, c.dark); } block(1, -88.5, -87.5, q - .62, q - .12); // kursi cadangan
+    hang('Gudang Gedung 2', b + .03, D + .28, (d0 + d1) / 2, .2, Math.PI / 2, 'siteU'); hang('Bongkar muat', m, D + .28, p - .03, .2, Math.PI, 'siteU');
+  });
+  at('c1', 'U', () => raw(() => { const { x0: a, x1: b, z0: p, z1: q } = GUDANG; box(a - .15, b + .15, 2.9, 3.02, p - .3, q + .15, c.accent); box(-88.6, -87.6, 2.85, 2.9, -30.6, -30.45, c.lamp); }));
   at('c1', 'R', () => raw(() => COURT_CARTS.forEach((x, i) => court.tent(x, -31.35, i))));
 }
