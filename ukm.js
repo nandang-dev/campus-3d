@@ -1,4 +1,6 @@
 // Halaman kiri Gedung 2: paviliun ruang UKM bergaya klasik di tepi pagar dan taman dengan bangku tersebar di depannya. Bagian dari fase 'U'.
+import { TOILET } from './toilet.js';
+
 const RUANG = { x0: -91.5, x1: -86.5, z0: -18, lebar: 4, tinggi: 3.5 }, NAMA = ['Olahraga', 'Robotika', 'Musik', 'Tari & teater', 'Pers & foto', 'Pecinta alam', 'Kerohanian', 'Wirausaha'];
 const UJUNG = RUANG.z0 + NAMA.length * RUANG.lebar, MUKA = -85.25; // tepi depan deret ruang, dan sumbu deret pilar
 /** Serambi tengah menonjol setengah elips, mengikuti tonjolan balkon gedung utama. */
@@ -20,13 +22,24 @@ export const UKM_ROOMS = [
   { id: 'taman-ukm', floor: 1, phase: 'U', name: 'Taman UKM', desc: `Taman di antara ruang UKM dan gedung: ${BANGKU.length} bangku yang tersebar di rumput, pohon, bedeng bunga, dan jalan batu pijak. Tempat santai sambil menunggu kuliah atau giliran dome.`, rect: [RUANG.x1, -77.1, -21, UJUNG + 2], spawn: [-80.6, 13.4], look: [-82.5, 0] },
 ];
 
+/** Bidang atap genteng (segitiga atau segi empat) dan bubungan di sepanjang garisnya. */
+function genteng({ add, THREE, mat }, bidang, garis) {
+  for (const f of bidang) { const g = new THREE.BufferGeometry().setFromPoints(f.length === 4 ? [f[0], f[1], f[2], f[0], f[2], f[3]] : f); g.computeVertexNormals(); add(g, mat.roof); }
+  for (const [f, g] of garis) { const k = g.clone().sub(f); add(new THREE.CylinderGeometry(.1, .1, k.length(), 8), mat.roof, new THREE.Matrix4().compose(f.clone().add(g).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), k.normalize()), new THREE.Vector3(1, 1, 1))); }
+}
+/** Atap limas di atas persegi x a..b, z p..q (memanjang searah z): kaki di y = e, puncak di y = t. */
+export function limas(ctx, a, b, p, q, e, t) {
+  const V = (...v) => new ctx.THREE.Vector3(...v), m = (a + b) / 2, d = (b - a) / 2, s0 = V(m, t, p + d), s1 = V(m, t, q - d), A = V(a, e, p), B = V(b, e, p), C = V(b, e, q), D = V(a, e, q);
+  genteng(ctx, [[B, s0, s1, C], [D, s1, s0, A], [A, s0, B], [C, s1, D]], [[s0, s1], [A, s0], [B, s0], [C, s1], [D, s1]]);
+}
+
 export function buildUkm({ on, at, raw, box, cyl, add, T, THREE, pave, lampPost, block, hang, crowd, mat, c, loft, column, arch, balustrade }) {
   const { x0, x1, z0, lebar: L, tinggi: H } = RUANG, LANTAI = .05, WARNA = [c.accent, c.fabric, c.fabric2, ...c.books], { z: zs, a: sa, b: sb } = SERAMBI;
   /** Garis tepi atap: persegi dengan serambi setengah elips di muka; o = geseran ke luar. */
   const garis = (o, N = 28) => [[x0 - Math.min(o, .2), UJUNG + o], [x0 - Math.min(o, .2), z0 - o], [MUKA + o, z0 - o], ...Array.from({ length: N + 1 }, (_, i) => { const t = Math.PI * i / N; return [MUKA + o + sb * Math.sin(t), zs - (sa + o) * Math.cos(t)]; }), [MUKA + o, UJUNG + o]];
   on('U', () => {
     // Lantai serambi sepanjang muka paviliun, sambungan ke jalan setapak food court, dan batu pijak taman
-    pave(x1, MUKA + .3, z0 - .3, UJUNG + .3, c.path); pave(x1, MUKA + .3, -26.4, z0 - .3, c.path);
+    pave(x1, MUKA + .3, z0 - .3, UJUNG + .3, c.path); pave(x1, MUKA + .3, TOILET.z1, z0 - .3, c.path);
     { const s = new THREE.CylinderGeometry(1, 1, .13, 40, 1, false, 0, Math.PI); s.scale(sb + .3, 1, sa + .3); add(s, c.path, T(MUKA + .25, -.035, zs)); }
     for (const [i, z] of BATU.entries()) cyl(JEJAK(z) + (i % 2 ? .07 : -.07), -.05, .045, z, .34 + (i * 7 % 3) * .03, .34 + (i * 7 % 3) * .03, c.path, 9);
 
@@ -64,13 +77,11 @@ export function buildUkm({ on, at, raw, box, cyl, add, T, THREE, pave, lampPost,
   });
   // Atap: lis bertingkat seperti balkon gedung utama, dengan balustrade keliling
   at('c1', 'U', () => raw(() => {
-    loft(garis, [[-.25, H], [0, H + .1], [.35, H + .42], [.35, H + .52], [.5, H + .55], [.5, H + .7]], mat.concrete, c.wall); const y = H + .7;
+    loft(garis, [[0, H], [.02, H + .1], [.35, H + .42], [.35, H + .52], [.5, H + .55], [.5, H + .7]], mat.concrete, c.wall); const y = H + .7;
     const tepi = garis(.25); balustrade([...tepi.slice(1), tepi[0]].map(([x, z]) => [x, y, z]), mat.ornament, { gap: .32, post: 2.4 }); NAMA.forEach((_, i) => box(-89.9, -88.7, H - .05, H, z0 + (i + .5) * L - .08, z0 + (i + .5) * L + .08, c.lamp));
     // Atap limas genteng seperti gedung utama, dengan limas kecil di atas serambi tengah
     const V = (...p) => new THREE.Vector3(...p), a = x0 - .05, b = MUKA - .35, p = z0 + .35, q = UJUNG - .35, m = (a + b) / 2, d = (b - a) / 2, t = y + 1.9, e = y + .02, s0 = V(m, t, p + d), s1 = V(m, t, q - d), A = V(a, e, p), B = V(b, e, p), C = V(b, e, q), D = V(a, e, q);
     const w = 2.9, ux = MUKA + sb - .45, tk = e + (t - e) * w / d * .98, u0 = V(m + .1, tk, zs), u1 = V(ux - w * .7, tk, zs), P = V(m + d * .05, e + (t - e) * .02, zs - w), Q = V(ux, e, zs - w * .8), R = V(ux, e, zs + w * .8), S = V(m + d * .05, e + (t - e) * .02, zs + w);
-    const sisi = (...f) => { const g = new THREE.BufferGeometry().setFromPoints(f.length === 4 ? [f[0], f[1], f[2], f[0], f[2], f[3]] : f); g.computeVertexNormals(); add(g, mat.roof); };
-    sisi(B, s0, s1, C); sisi(D, s1, s0, A); sisi(A, s0, B); sisi(C, s1, D); sisi(P, u0, u1, Q); sisi(R, u1, u0, S); sisi(Q, u1, R);
-    for (const [f, g] of [[s0, s1], [A, s0], [B, s0], [C, s1], [D, s1], [u0, u1], [Q, u1], [R, u1]]) { const k = g.clone().sub(f); add(new THREE.CylinderGeometry(.1, .1, k.length(), 8), mat.roof, new THREE.Matrix4().compose(f.clone().add(g).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), k.normalize()), V(1, 1, 1))); } // bubungan
+    genteng({ add, THREE, mat }, [[B, s0, s1, C], [D, s1, s0, A], [A, s0, B], [C, s1, D], [P, u0, u1, Q], [R, u1, u0, S], [Q, u1, R]], [[s0, s1], [A, s0], [B, s0], [C, s1], [D, s1], [u0, u1], [Q, u1], [R, u1]]);
   }));
 }

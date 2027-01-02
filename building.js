@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCampus, blockers, LEVEL, ROOMS, STAIR, ALLEY, LOT, YARD, FLOOR_TITLE, RAMP, CAFE_STEP, SECRET, rails3, options, FOLDS, GAPURA_DOME, GESER_LAPAK } from './campus.js';
 import { PLOT, inPlot } from './expansion.js';
+import { BILIK_UMUM } from './toilet.js';
 import { COURT_SEATS, SELASAR, UNI, UNI_LOTS, inUni } from './university.js';
 import { MASJID, MASJID_ATAS, MASJID_LINES, masjidStep } from './masjid.js';
 import { LOTS, inLot, yardFor } from './parking.js';
@@ -871,7 +872,7 @@ function simulate() {
     const gedung = options.uni ? 2 : 1, both = l => gedung > 1 ? l.flatMap(i => [i, `${i}-2`]) : l; // Gedung 2 punya ruang yang sama, kafe, dan food court; COURT_SEATS sudah terhitung di cap.makan
     const jemaah = !options.masjid ? 0 : options.masjid2 ? MASJID.kapasitas2 : MASJID.kapasitas; // masjidnya satu, musalanya ada di tiap gedung
     sim.programs = sim.fase ? programsAt(sim.fase, sim.tahun) : PRODI.slice(0, sim.prodi).map(p => ({ ...p, angkatan: p.tahun }));
-    sim.day = createDay({ programs: sim.programs, env: { classes: both(ids.filter(i => i.startsWith('kelas-'))), labs: both(ids.filter(i => i.startsWith('lab-'))), up: added(), gedung, masjid: options.masjid, toilet: options.masjid ? MASJID.toilet : 0, cap: { makan: cap.makan * gedung - (gedung - 1) * COURT_SEATS, pustaka: cap.pustaka * gedung, teras: options.teras ? (cap.teras ?? 0) * gedung : 0, musala: (cap.musala - jemaah) * gedung + jemaah, dosen: cap.dosen * gedung }, motor: LOTS[options.park].motor + (gedung - 1) * UNI_LOTS.motor - (options.masjid ? MASJID.motor : 0), mobil: LOTS[options.park].mobil + (gedung - 1) * UNI_LOTS.mobil - (options.masjid ? MASJID.mobil : 0) } });
+    sim.day = createDay({ programs: sim.programs, env: { classes: both(ids.filter(i => i.startsWith('kelas-'))), labs: both(ids.filter(i => i.startsWith('lab-'))), up: added(), gedung, masjid: options.masjid, toilet: (options.masjid ? MASJID.toilet : 0) + (options.uni ? BILIK_UMUM : 0), cap: { makan: cap.makan * gedung - (gedung - 1) * COURT_SEATS, pustaka: cap.pustaka * gedung, teras: options.teras ? (cap.teras ?? 0) * gedung : 0, musala: (cap.musala - jemaah) * gedung + jemaah, dosen: cap.dosen * gedung }, motor: LOTS[options.park].motor + (gedung - 1) * UNI_LOTS.motor - (options.masjid ? MASJID.motor : 0), mobil: LOTS[options.park].mobil + (gedung - 1) * UNI_LOTS.mobil - (options.masjid ? MASJID.mobil : 0) } });
   }
   sim.now = sim.day.at(state.hour); simPanel.show(sim.day, state.hour, sim.play, { fase: sim.fase, tahun: sim.tahun, info: FASE[sim.fase - 1], gedung: sim.fase ? buildings(sim.fase, sim.tahun) : [], programs: sim.programs, tour: options.bus, shut: options.shut, uni: options.uni });
 }

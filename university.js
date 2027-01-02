@@ -2,7 +2,8 @@
 // Fase: 'U' = lahan universitas dibeli, 'V' = belum, 'P' / 'Q' = gerbang dibuka / ditutup.
 import { PLOT } from './expansion.js';
 import { PARK } from './parking.js';
-import { POHON_UKM, UKM_ROOMS, buildUkm } from './ukm.js';
+import { POHON_UKM, UKM_ROOMS, buildUkm, limas } from './ukm.js';
+import { TOILET, TOILET_ROOMS, buildToilet } from './toilet.js';
 import { BUS_KAMPUS, GATES, GATE_Z, TOUR_UNI } from './bus.js';
 
 /** x = batas kiri lahan; dx = jarak geser gedung kembar dari gedung utama; front = garis pagar depan (meter). */
@@ -56,8 +57,8 @@ export const UNI_ROOMS = [
   { id: 'gerbang-tour', floor: 1, phase: 'U', name: 'Gerbang tour', desc: 'Khusus bus tour dan bus kampus. Gerbang ini tertutup sehari-hari dan hanya terbuka selama bus masuk atau keluar. Bus tour mundur masuk lalu parkir berjajar di tepi kiri jalan, misalnya 5 Elf atau 3 bus besar. Bus kampus lewat di sebelahnya menuju tempat simpannya di ujung belakang.', rect: [-51, -45, 19, 27.6], spawn: [-46, 20], look: [-48, 27] },
   { id: 'foodcourt-2', floor: 1, phase: 'U', name: 'Food court Gedung 2', desc: `Food court utama universitas untuk pedagang warga sekitar, buka 08.00-21.00. Ada ${10 + COURT_CARTS.length} gerobak bertenda dan ${72 + COURT_SEATS} tempat duduk, dari plaza belakang gedung sampai parkir belakang.`, rect: [COURT.x0, COURT.x1, COURT.z0, -12.4], spawn: [UNI.dx + 5.6, -14.3], look: [UNI.dx + 5.6, -20] },
   { id: 'gudang-uni', floor: 1, phase: 'U', name: 'Gudang Gedung 2', desc: 'Di ujung kiri food court, khusus barang milik kampus: meja lipat, kursi cadangan, dan alat kebersihan. Pintu lebarnya langsung ke food court, tempat paling ramai. Di belakangnya ada pintu teralis ke parkiran, dengan satu petak khusus bongkar muat.', rect: [GUDANG.x0, GUDANG.x1, GUDANG.z0, GUDANG.z1], spawn: [-86.6, -29.6], look: [-89.5, -31.4] },
-  ...UKM_ROOMS,
-  { id: 'taman-tengah', floor: 1, phase: 'U', name: 'Taman samping', desc: 'Ruang hijau di samping food court Gedung 2.', rect: [UNI.x, COURT.x0, GUDANG.z1, -22.5], spawn: [-86.2, -27.2], look: [-91, -27.2] },
+  ...TOILET_ROOMS, ...UKM_ROOMS,
+  { id: 'taman-tengah', floor: 1, phase: 'U', name: 'Taman samping', desc: 'Jalan dan rumput di antara toilet, food court, dan ruang UKM.', rect: [UNI.x, COURT.x0, GUDANG.z1, -18.2], spawn: [-85.8, -19.4], look: [-85.8, -27] },
 ];
 
 export function buildUniversity({ at, raw, box, cyl, add, T, THREE, mat, c, road, rnd, block, hang, rampart, lampPost, car, motor, paints, ironFence, tree, crowd, court, loft, column, arch, balustrade }) {
@@ -145,12 +146,12 @@ export function buildUniversity({ at, raw, box, cyl, add, T, THREE, mat, c, road
     box(tx - .25, tx + .25, 0, .12, tz - .1, tz + .4, road.kerb); box(tx - .17, tx + .17, .12, 1.35, tz, tz + .3, c.dark); box(tx - .12, tx + .12, .95, 1.22, tz - .02, tz, c.screen); block(1, tx - .25, tx + .25, tz - .1, tz + .4);
     for (const [x, p, q] of [[r0 - .5, 12.6, l0 - .1], [r0 - 1.35, 22.3, 27.2]]) { box(x, x + .4, 0, .8, p, q, c.hedge); block(1, x, x + .4, p, q); } // yang dekat gerbang mundur sedikit: moncong bus kampus berayun di sini
     hang('Masuk parkir', px, 2.5, pz + .15, .3, -Math.PI / 2, 'siteU'); cyl(px, 1.15, 2.4, pz + .15, .04, .04, c.steel, 8);
-    for (const [x, z] of [...POHON_UKM, [d - 23.5, -22.8]]) tree(x, z, 3, 1.8, mat.leaf);
+    for (const [x, z] of [...POHON_UKM, [-89.3, -20.2]]) tree(x, z, 3, 1.8, mat.leaf);
     // penghalang badan gedung, tangga, dan ramp disalin dari Gedung 1 di building.js
     // Plaza belakang dan taman samping
-    pave(UNI.x + 2, COURT.x0, -28, -26.4); pave(d - 4.4, d + 12.2, -22.5, -11.8, c.path);
+    pave(d - 4.4, d + 12.2, -22.5, -11.8, c.path);
     for (let i = 0; i < 18; i++) rnd(); // bekas pohon yang tempatnya dipakai gudang; urutan acak benda lain tidak ikut berubah
-    lampPost(-88, -25.8);
+    lampPost(-87, -20.3);
     // Parkir belakang
     box(UNI.x + .2, r0, -.1, .022, PLOT.back + .1, -33.1, road.drive);
     cars(BACK.x0, BACK.c1, BACK.cars[0], .55, [...MOTOR, WALKWAY]); cars(BACK.x0, BACK.x1, BACK.cars[1], .55, [WALKWAY, MUAT]);
@@ -194,6 +195,8 @@ export function buildUniversity({ at, raw, box, cyl, add, T, THREE, mat, c, road
 
   buildUkm({ on, at, raw, box, cyl, add, T, THREE, pave, lampPost, block, hang, crowd, mat, c, loft, column, arch, balustrade });
 
+  buildToilet({ on, at, raw, box, cyl, pave, block, hang, mat, c, column });
+
   // Gudang: dinding dan isinya, atapnya ikut lapisan langit-langit supaya terbuka di tampilan Lantai 1
   on('U', () => {
     const { x0: a, x1: b, z0: p, z1: q, pintu: [d0, d1], teralis: [t0, t1] } = GUDANG, H = 2.9, D = 2.4, wall = (x0, x1, z0, z1, y0 = 0) => { box(x0, x1, y0, H, z0, z1, c.wall); if (!y0) block(1, x0, x1, z0, z1); };
@@ -212,6 +215,6 @@ export function buildUniversity({ at, raw, box, cyl, add, T, THREE, mat, c, road
     for (const x of [-88.5, -87.95]) { for (let i = 0; i < 7; i++) box(x, x + .42, .45 + i * .09, .5 + i * .09, q - .6, q - .18, c.fabric2); for (const e of [.02, .4]) for (const z of [q - .58, q - .2]) box(x + e - .015, x + e + .015, .05, .45, z - .015, z + .015, c.dark); } block(1, -88.5, -87.5, q - .62, q - .12); // kursi cadangan
     hang('Gudang Gedung 2', b + .03, D + .28, (d0 + d1) / 2, .2, Math.PI / 2, 'siteU'); hang('Bongkar muat', m, D + .28, p - .03, .2, Math.PI, 'siteU');
   });
-  at('c1', 'U', () => raw(() => { const { x0: a, x1: b, z0: p, z1: q } = GUDANG; box(a - .15, b + .15, 2.9, 3.02, p - .3, q + .15, c.accent); box(-88.6, -87.6, 2.85, 2.9, -30.6, -30.45, c.lamp); }));
+  at('c1', 'U', () => raw(() => { const { x0: a, x1: b, z0: p } = GUDANG; const H = 2.9, r = TOILET.z1; /* satu atap untuk gudang dan toilet */ loft(o => [[a - Math.min(o, .2), r + o], [a - Math.min(o, .2), p - o], [b + o, p - o], [b + o, r + o]], [[0, H], [.02, H + .08], [.22, H + .28], [.22, H + .36], [.32, H + .4], [.32, H + .5]], mat.concrete, c.wall); limas({ add, THREE, mat }, a - .1, b + .2, p - .2, r + .2, H + .5, H + 2.1); box(-88.6, -87.6, 2.85, 2.9, -30.6, -30.45, c.lamp); }));
   at('c1', 'R', () => raw(() => COURT_CARTS.forEach((x, i) => court.tent(x, -31.35, i))));
 }
