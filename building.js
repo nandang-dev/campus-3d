@@ -14,9 +14,13 @@ import { createSimPanel } from './simpanel.js';
 import { WING4 } from './floor4.js';
 import { azimuth, sunAt } from './compass.js';
 import { createWalk } from './walk.js';
+import { createAvatar, createOccluder } from './avatar.js';
 import { createLife } from './life.js';
 import { createFlight } from './flight.js';
-import { KAMERA, createPentas, createPentasPanel } from './pentas.js';
+import { HARI, SESI, createJadwal, createJadwalPanel, sesiDari } from './jadwal.js';
+import { ALAT_FASE, SIMPAN_FASE, KAMERA_OLAHRAGA, createOlahraga, createOlahragaPanel, perlu, ubahBagian } from './olahraga.js';
+import { createLayar, createLayarPanel } from './layar.js';
+import { KAMERA, RUNDOWN, createPentas, createPentasPanel } from './pentas.js';
 
 const HW = 11, HD = 9;               // setengah lebar & setengah kedalaman massa utama
 const Y = { deck2: 4.3, deck3: 8.6, top: 12.9 };
@@ -621,6 +625,7 @@ function setLights() {
 }
 /** Apakah lapisan fase ini tampil sekarang? Daftar fase ada di PHASES. */
 const DOME_USE = { b: 'Olahraga', e: 'Acara', z: 'Pentas seni', r: 'Robotika' }; // isi dome, berganti lewat satu tombol
+const olahragaOn = () => state.dream && options.stt && options.dome === 'b';
 const PHASE_ON = {
   0: () => state.dream && !options.park, 1: () => state.dream && options.park > 0, 2: () => state.dream && options.park > 1, 3: () => state.dream && options.park === 1,
   4: () => state.dream && options.stt !== options.park > 0, 5: () => state.dream && options.stt !== options.park > 1, // pagar antara lahan parkir dan lahan dome: berdiri bila hanya salah satunya yang dibeli
@@ -637,7 +642,9 @@ const PHASE_ON = {
   Y: () => PHASE_ON.T() && !options.uni, Z: () => PHASE_ON.T() && options.uni, // sisi kiri bawah masjid: tertutup kerawang / terbuka ke jalan Gedung 2
   R: () => PHASE_ON.U() && state.open, S: () => PHASE_ON.U() && !state.open, // food court Gedung 2 buka / tutup
   n: () => !state.dream, d: () => state.dream, t: () => state.dream && options.teras, o: () => state.dream && state.open, x: () => state.dream && !state.open,
-  s: () => state.dream && options.stt, a: () => state.dream && !options.stt, p: () => !(state.dream && options.stt), b: () => PHASE_ON.s() && options.dome === 'b', e: () => PHASE_ON.s() && options.dome === 'e', r: () => PHASE_ON.s() && options.dome === 'r',
+  s: () => state.dream && options.stt, a: () => state.dream && !options.stt, p: () => !(state.dream && options.stt), b: () => olahragaOn(), ...Object.fromEntries(ALAT_FASE.map(f => [f, () => olahragaOn() && perlu(f, options.sport)])), // perlengkapan olahraga yang terpasang, per sisi dome
+  ...Object.fromEntries(SIMPAN_FASE.map(f => [f, () => phaseOn('s') && !(olahragaOn() && perlu(f.slice(7), options.sport))])), // yang sedang tersimpan di gudang
+  e: () => PHASE_ON.s() && options.dome === 'e', r: () => PHASE_ON.s() && options.dome === 'r',
 };
 const phaseOn = p => !p || PHASE_ON[p]();
 const shownFloors = () => walk.active ? ALL : state.floor;
@@ -659,7 +666,7 @@ function refresh() {
   const uni = phaseOn('U'), wide = uni ? 104 : phaseOn('s') || phaseOn('1') ? 72 : 46, cam = sun.shadow.camera; // lahan STT lebih luas, jangkauan bayangan ikut melebar
   if (cam.right !== wide) { Object.assign(cam, { left: -wide, right: wide, top: wide, bottom: -wide, far: wide + 114 }); cam.updateProjectionMatrix(); }
   sun.target.position.x = uni ? -38 : 0; controls.maxDistance = uni ? 150 : 85; scene.fog.near = uni ? 120 : 70; scene.fog.far = uni ? 300 : 190; setSunSpot();
-  setLights(); dirty = 2; panel(); simulate(); syncPentas(); ui();
+  setLights(); dirty = 2; panel(); simulate(); syncPentas(); syncOlahraga(); ui();
 }
 function setFloor(n) { state.floor = n; refresh(); }
 /** Ganti Sekarang/Impian dengan transisi memudar singkat. */
@@ -698,7 +705,9 @@ const FLOOR2 = { rects: [[9.9, 11.25, -14.4, -11.9]], polys: [plan(mainOutline(0
 const FLOOR3 = { rects: [[9.9, 11.25, -14.4, -12.6]], polys: [plan(mainOutline(.7).all), plan(wingOutline(.6))], lines: rails3(wingOutline).flatMap(r => { const p = plan(r); return p.slice(1).map((q, i) => [p[i], q]); }) }, FLOOR3M = { ...FLOOR3, polys: [...FLOOR3.polys, MASJID_ATAS.poly], lines: [...FLOOR3.lines, ...MASJID_ATAS.lines] };
 /** Posisi di tangga masjid bagi orang yang sedang di lantai f. */
 const diTangga = (x, z, f) => phaseOn('T') ? masjidStep(x, z, f, phaseOn('f')) : null;
+const clearance = createOccluder(() => [...Object.values(groups).filter(g => g.visible && g.children.length).map(g => [g, 0]), ...(twin.visible ? Object.values(twins).filter(g => g.visible && g.children.length).map(g => [g, twin.position.x]) : [])]);
 const walk = createWalk({
+  avatar: createAvatar(scene), clearance, onView: third => { $('pov').textContent = `Ganti ke orang ${third ? 'pertama' : 'ketiga'}`; },
   phaseOn, steps: diTangga,
   camera, canvas, stick: $('stick'), flight,
   areas: {
@@ -773,6 +782,65 @@ function syncPentas() {
 }
 function runPentas(dt) { if (!pentas.root.visible) return; pentas.lihat(camera.position); if (!pentas.main) return; pentas.update(dt); jamPentas(); }
 
+/* ---------- Simulasi olahraga di dome ---------- */
+const olahraga = createOlahraga({ scene, blockers }), laga = { panel: false };
+/** Kamera di dalam dome tidak mundur di layar sempit, sama seperti pentas. */
+function kameraOlahraga(k) { const [, p, t] = KAMERA_OLAHRAGA[k], n = k === 'atas' ? 1 : ALL; state.room = null; if (state.floor !== n) setFloor(n); state.view = ''; flyTo(p, t, false, k === 'atas' ? undefined : 1); }
+const olahragaPanel = createOlahragaPanel($('olahraga'), {
+  onPilih: (bagian, k) => { options.sport = ubahBagian(options.sport, bagian, k); olahraga.main = true; refresh(); }, onKamera: kameraOlahraga, onTutup: () => bukaOlahraga(false),
+  onMain: () => { olahraga.main = !olahraga.main; olahragaPanel.show(olahraga); }, onJalan: () => startWalk({ floor: 1, spawn: [-6.2, -35.6], look: [-16, -50] }),
+});
+function syncOlahraga() { olahraga.root.visible = olahragaOn() && state.life; olahraga.cat.visible = olahraga.gudang.visible = phaseOn('s'); for (const f in olahraga.simpan) olahraga.simpan[f].visible = phaseOn(`simpan-${f}`); olahraga.cat.position.y = phaseOn('r') ? -.004 : 0; /* di bawah papan arena robot */ if (olahraga.sport.join() !== options.sport.join()) olahraga.pilih(options.sport); olahraga.isiGudang(olahragaOn()); if (!olahragaOn()) laga.panel = false; olahragaPanel.show(olahraga); }
+/** Buka panel olahraga dan masuk ke dome. */
+function bukaOlahraga(on) {
+  laga.panel = on; aturLayar.panel = false; if (!on) { ui(); if (state.view === '' && !walk.active) { if (state.floor !== ALL) setFloor(ALL); goto('dome'); } return; }
+  if (sim.on) setSim(false); if (!state.life) state.life = life.root.visible = true; refresh(); kameraOlahraga('tribun');
+}
+function runOlahraga(dt) { if (!olahraga.root.visible) return; olahraga.update(dt); if (laga.panel) olahragaPanel.show(olahraga); }
+
+/* ---------- Layar tetap di dinding belakang dome ---------- */
+const layar = createLayar(scene), aturLayar = { isi: 'otomatis', ukuran: 'delapan', teks: 'Selamat datang di dome kampus', panel: false };
+const layarPanel = createLayarPanel($('layar'), {
+  onUbah: o => { Object.assign(aturLayar, o); layarPanel.show(aturLayar); runLayar(); }, onTutup: () => bukaLayar(false),
+  onLihat: () => { state.room = null; if (options.dome === 'z') return kameraPentas('belakang'); if (state.floor !== ALL) setFloor(ALL); state.view = ''; flyTo([-22.2, 4.4, -48], [-22.2, 3.3, -66], false, 1); },
+});
+function bukaLayar(on) { aturLayar.panel = on; if (on && sim.on) setSim(false); layarPanel.show(aturLayar); ui(); }
+/** Isi layar sekarang; 'otomatis' mengikuti acara yang sedang berlangsung di dome. */
+function isiLayar() {
+  const { isi, teks } = aturLayar, skor = options.dome === 'b' ? olahraga.skor() : [], hal = Math.ceil(skor.length / 8), ke = hal > 1 ? Math.floor(performance.now() / 6000) % hal : 0; // lebih dari 8 pertandingan: bergantian tiap 6 detik
+  if (isi === 'teks') return { label: 'Pengumuman', judul: teks.trim() || ' ' };
+  if (isi === 'jadwal' || (isi === 'otomatis' && ikut.panel)) return layarJadwal();
+  if (isi === 'skor' || options.dome === 'b') return skor.length ? { label: hal > 1 ? `Skor pertandingan (${ke + 1} dari ${hal})` : 'Skor pertandingan', skor: skor.slice(ke * 8, ke * 8 + 8) } : isi !== 'skor' && options.sport.some(k => k === 'catur') ? { label: 'Catur', judul: 'Turnamen catur', sub: 'Harap tenang' } : isi === 'skor' ? { label: 'Skor pertandingan', judul: 'Tidak ada pertandingan' } : layarJadwal();
+  if (options.dome === 'z') { const i = pentas.acara, n = RUNDOWN[i + 1]; return { label: 'Pentas seni: info penampil', judul: RUNDOWN[i].nama, sub: n ? `Berikutnya: ${n.nama}` : 'Terima kasih' }; } // di belakang panggung, dibaca penampil yang bersiap
+  return options.dome === 'r' ? { label: 'Robotika', judul: 'Uji robot dan drone', sub: 'Tetap di luar jaring' } : { label: 'Acara kampus', judul: 'Selamat datang', sub: 'Acara segera dimulai' };
+}
+function runLayar() { if (!(layar.root.visible = phaseOn('s'))) return; layar.show({ ukuran: aturLayar.ukuran, jam: $('hr').textContent, ...isiLayar() }); }
+
+/* ---------- Jadwal dome ---------- */
+const jadwal = createJadwal(), ikut = { panel: false, hari: (new Date().getDay() + 6) % 7, main: false, kunci: '', tadi: null }; // ikut = dome di model mengikuti jadwal selama panelnya terbuka
+const jadwalPanel = createJadwalPanel($('jadwal'), jadwal, {
+  onWaktu: (hari, jam) => { ikut.hari = hari; ikut.main = false; setSun(jam); runJadwal(0); }, onKamera: kameraOlahraga, onTutup: () => bukaJadwal(false),
+  onPutar: () => { ikut.main = !ikut.main; if (ikut.main && (state.hour >= 20 || state.hour < 7)) setSun(7); ikut.lama = 0; runJadwal(0); }, onJalan: () => startWalk({ floor: 1, spawn: [-6.2, -35.6], look: [-16, -50] }),
+});
+/** Buka jadwal dan ikuti isinya; saat ditutup, isi dome dan jam kembali seperti sebelumnya. */
+function bukaJadwal(on) {
+  if (on === ikut.panel) return; ikut.panel = on; ikut.main = false; ikut.kunci = '';
+  if (on) { if (sim.on) setSim(false); laga.panel = aturLayar.panel = false; if (!state.life) state.life = life.root.visible = true; ikut.tadi = { dome: options.dome, sport: options.sport, hour: state.hour }; if (options.dome === 'z') { options.dome = 'b'; refresh(); ikut.tadi.hour = state.hour; } olahraga.main = true; runJadwal(0); ui(); return kameraOlahraga('atas'); }
+  const { dome, sport, hour } = ikut.tadi; Object.assign(options, { dome, sport }); olahraga.batasi(null); if (!sim.on) setSun(hour); refresh(); if (phaseOn('s') && !phaseOn('z') && state.view === '' && !walk.active) { if (state.floor !== ALL) setFloor(ALL); goto('dome'); }
+}
+function runJadwal(dt) {
+  if (!ikut.panel) return; if (!phaseOn('s') || sim.on) return bukaJadwal(false);
+  if (ikut.main && (ikut.lama += dt) > 2.5) { ikut.lama = 0; if (state.hour >= 20) ikut.main = false; else setSun(Math.floor(state.hour) + 1); } // satu jam tiap 2,5 detik
+  const jam = Math.floor(state.hour), kunci = [ikut.hari, jam, jadwal.versi].join();
+  if (kunci !== ikut.kunci) { ikut.kunci = kunci; const k = jadwal.saat(ikut.hari, jam), dome = k.acara ? 'e' : 'b', sport = k.sport ?? options.sport; olahraga.batasi(Object.fromEntries(k.daftar.map(d => [d.jenis, d.pakai]))); if (dome !== options.dome || sport.join() !== options.sport.join()) { Object.assign(options, { dome, sport }); refresh(); } }
+  jadwalPanel.show({ hari: ikut.hari, jam, main: ikut.main });
+}
+function layarJadwal() {
+  const jam = Math.floor(state.hour), k = jadwal.saat(ikut.hari, jam), hari = HARI[ikut.hari];
+  if (!k.buka) return { label: 'Jadwal dome', judul: 'Dome tutup', sub: 'Buka 07.00 sampai 21.00' }; if (k.acara) { const [, a, b] = SESI[sesiDari(jam)]; return { label: `${hari}: acara`, judul: k.acara, sub: `Pukul ${a}.00 sampai ${b}.00` }; }
+  return { label: `${hari}: tempat kosong`, jadwal: k.daftar.map(d => [d.jenis[0].toUpperCase() + d.jenis.slice(1), d.ukm ? 'UKM' : d.kosong ? `${d.kosong} kosong` : 'Penuh']) };
+}
+
 /* ---------- Simulasi keramaian ---------- */
 const sim = { on: false, fase: 0, tahun: 1, prodi: 2, play: false, clock: 0, day: null, now: null, key: '' };
 const simPanel = createSimPanel($('sim'), {
@@ -809,7 +877,7 @@ function ui() {
   document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === state.view));
   document.querySelectorAll('#floors button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.k === (walk.active ? walk.floor : state.floor)));
   document.querySelectorAll('#mode button[data-k]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.k === 'd') === state.dream));
-  $('spin').setAttribute('aria-pressed', state.spin); $('life').setAttribute('aria-pressed', state.life); $('teras').setAttribute('aria-pressed', options.teras); $('teras').hidden = $('stt').hidden = !state.dream; $('stt').setAttribute('aria-pressed', options.stt); $('uni').hidden = !state.dream; $('uni').setAttribute('aria-pressed', options.uni); document.querySelector('#views [data-k=kembar]').hidden = !phaseOn('U'); document.querySelector('#views [data-k=masjid]').hidden = !phaseOn('T'); $('masjid').hidden = !state.dream; $('masjid').setAttribute('aria-pressed', options.masjid); $('masjid2').hidden = !phaseOn('T'); $('masjid2').setAttribute('aria-pressed', options.masjid2); $('simulasi').hidden = !state.dream; $('simulasi').setAttribute('aria-pressed', sim.on); $('sim').hidden = !sim.on || !state.dream || walk.active; $('pentas').hidden = !phaseOn('z') || sim.on || walk.active; $('buskampus').hidden = !phaseOn('U'); $('buskampus').setAttribute('aria-pressed', life.kampus.jalan); $('bus').hidden = !state.dream; $('bus').setAttribute('aria-pressed', !!options.bus.length); $('gates').hidden = !state.dream; $('gates').setAttribute('aria-pressed', !!options.shut); $('gates').textContent = options.shut ? 'Buka gerbang' : 'Tutup gerbang'; $('bus').textContent = options.bus.length ? sebut(options.bus) : 'Tour'; $('park').hidden = $('up').hidden = $('up5').hidden = !state.dream; $('up').setAttribute('aria-pressed', options.up > 0); $('up5').setAttribute('aria-pressed', options.up > 1); for (const n of [4, 5]) document.querySelector(`#floors [data-k="${n}"]`).hidden = n > 3 + added(); $('park').setAttribute('aria-pressed', options.park > 0); $('park').innerHTML = options.park ? `Parkir <span>tahap </span>${options.park}` : '<span>Perluasan </span>Parkir'; $('isi').hidden = !phaseOn('s'); $('isi').innerHTML = `<span>Dome: </span>${DOME_USE[options.dome]}`; document.querySelector('#views [data-k=dome]').hidden = !phaseOn('s'); controls.autoRotate = state.spin;
+  $('spin').setAttribute('aria-pressed', state.spin); $('life').setAttribute('aria-pressed', state.life); $('teras').setAttribute('aria-pressed', options.teras); $('teras').hidden = $('stt').hidden = !state.dream; $('stt').setAttribute('aria-pressed', options.stt); $('uni').hidden = !state.dream; $('uni').setAttribute('aria-pressed', options.uni); document.querySelector('#views [data-k=kembar]').hidden = !phaseOn('U'); document.querySelector('#views [data-k=masjid]').hidden = !phaseOn('T'); $('masjid').hidden = !state.dream; $('masjid').setAttribute('aria-pressed', options.masjid); $('masjid2').hidden = !phaseOn('T'); $('masjid2').setAttribute('aria-pressed', options.masjid2); $('simulasi').hidden = !state.dream; $('simulasi').setAttribute('aria-pressed', sim.on); $('sim').hidden = !sim.on || !state.dream || walk.active; $('olga').hidden = !olahragaOn(); $('olga').setAttribute('aria-pressed', laga.panel); $('olga').textContent = 'Main olahraga'; $('aturlayar').hidden = !phaseOn('s'); if (!phaseOn('s')) aturLayar.panel = false; $('aturlayar').setAttribute('aria-pressed', aturLayar.panel); $('layar').hidden = !aturLayar.panel || sim.on || walk.active; $('jadwaldome').hidden = !phaseOn('s'); $('jadwaldome').setAttribute('aria-pressed', ikut.panel); $('jadwal').hidden = !ikut.panel || aturLayar.panel || !phaseOn('s') || sim.on || walk.active; $('olahraga').hidden = ikut.panel || aturLayar.panel || !laga.panel || !olahragaOn() || sim.on || walk.active; $('pentas').hidden = aturLayar.panel || !phaseOn('z') || sim.on || walk.active; $('buskampus').hidden = !phaseOn('U'); $('buskampus').setAttribute('aria-pressed', life.kampus.jalan); $('bus').hidden = !state.dream; $('bus').setAttribute('aria-pressed', !!options.bus.length); $('gates').hidden = !state.dream; $('gates').setAttribute('aria-pressed', !!options.shut); $('gates').textContent = options.shut ? 'Buka gerbang' : 'Tutup gerbang'; $('bus').textContent = options.bus.length ? sebut(options.bus) : 'Tour'; $('park').hidden = $('up').hidden = $('up5').hidden = !state.dream; $('up').setAttribute('aria-pressed', options.up > 0); $('up5').setAttribute('aria-pressed', options.up > 1); for (const n of [4, 5]) document.querySelector(`#floors [data-k="${n}"]`).hidden = n > 3 + added(); $('park').setAttribute('aria-pressed', options.park > 0); $('park').innerHTML = options.park ? `Parkir <span>tahap </span>${options.park}` : '<span>Perluasan </span>Parkir'; $('isi').hidden = !phaseOn('s'); $('isi').innerHTML = `<span>Dome: </span>${DOME_USE[options.dome]}`; document.querySelector('#views [data-k=dome]').hidden = !phaseOn('s'); controls.autoRotate = state.spin;
 }
 const btn = (box, k, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.dataset.k = k; b.onclick = fn; $(box).append(b); };
 for (const k in VIEWS) btn('views', k, VIEWS[k][0], () => goto(k));
@@ -817,7 +885,7 @@ for (const [l, n] of FLOORS) btn('floors', n, l, () => {
   state.room = null; setFloor(n); if (state.dream && n < ALL) { state.view = ''; flyTo(...cutaway(n)); }
 });
 btn('mode', 'n', 'Sekarang', () => setDream(false)); btn('mode', 'd', 'Impian', () => state.floor < ALL ? openFloor(state.floor) : setDream(true));
-$('life').onclick = () => { state.life = !state.life; if (!state.life) { life.khusus.shutNow(); life.kampus.simpan(); } life.root.visible = state.life; ui(); };
+$('life').onclick = () => { state.life = !state.life; if (!state.life) { life.khusus.shutNow(); life.kampus.simpan(); } life.root.visible = state.life; syncOlahraga(); ui(); };
 $('teras').onclick = () => { options.teras = !options.teras; refresh(); };
 /** Ruang yang sedang dibuka bisa hilang saat tahap diganti. */
 const dropRoom = () => { if (!phaseOn(ROOMS.find(r => r.id === state.room)?.phase)) state.room = null; };
@@ -870,15 +938,18 @@ $('masjid').onclick = () => {
 /** Tahap 2: lantai atas masjid. */
 $('masjid2').onclick = () => { options.masjid2 = !options.masjid2; dropRoom(); refresh(); if (state.floor === ALL && !walk.active) goto('masjid'); };
 $('simulasi').onclick = () => setSim(!sim.on);
-$('isi').onclick = () => { const k = Object.keys(DOME_USE); const tadi = options.dome; options.dome = k[(k.indexOf(tadi) + 1) % k.length]; if (options.dome === 'z' && sim.on) setSim(false); refresh(); if (walk.active) return; if (options.dome === 'z') kameraPentas('penonton'); else if (tadi === 'z' && state.floor === ALL) goto('dome'); };
-$('walk').onclick = () => inside() && state.floor > 1 ? startWalk(null, state.floor) : startWalk(state.view === 'masjid' && phaseOn('T') ? { floor: 1, spawn: [-43.4, 4], look: [-43.4, 0] } : state.view === 'dome' && phaseOn('s') ? { floor: 1, spawn: [-6.2, -28.9], look: [-6.2, -40] } : state.view === 'parkir' ? { floor: 1, spawn: [10.6, -28.6], look: [10.6, -45] } : { floor: 1, spawn: [0, 25.6], look: [0, 0] }); $('exit').onclick = () => walk.exit(); $('close').onclick = () => { state.room = null; setFloor(ALL); goto('depan'); };
+$('aturlayar').onclick = () => bukaLayar(!aturLayar.panel);
+$('olga').onclick = () => { const buka = !laga.panel; bukaJadwal(false); bukaOlahraga(buka); };
+$('jadwaldome').onclick = () => bukaJadwal(!ikut.panel);
+$('isi').onclick = () => { bukaJadwal(false); const k = Object.keys(DOME_USE); const tadi = options.dome; options.dome = k[(k.indexOf(tadi) + 1) % k.length]; if (options.dome === 'z' && sim.on) setSim(false); refresh(); if (walk.active) return; if (options.dome === 'z') kameraPentas('penonton'); else if (tadi === 'z' && state.floor === ALL) goto('dome'); };
+$('walk').onclick = () => inside() && state.floor > 1 ? startWalk(null, state.floor) : startWalk(state.view === 'masjid' && phaseOn('T') ? { floor: 1, spawn: [-43.4, 4], look: [-43.4, 0] } : state.view === 'dome' && phaseOn('s') ? { floor: 1, spawn: [-6.2, -28.9], look: [-6.2, -40] } : state.view === 'parkir' ? { floor: 1, spawn: [10.6, -28.6], look: [10.6, -45] } : { floor: 1, spawn: [0, 25.6], look: [0, 0] }); $('exit').onclick = () => walk.exit(); $('pov').onclick = () => { walk.setThird(!walk.third); canvas.focus({ preventScroll: true }); }; $('close').onclick = () => { state.room = null; setFloor(ALL); goto('depan'); };
 // Klik (bukan seret) pada bangunan membuka isi lantai tersebut
 const ray = new THREE.Raycaster(), hitBox = new THREE.Box3(), hitAt = V3(0, 0, 0); let press = null;
 canvas.addEventListener('pointerdown', e => { press = e.isPrimary ? [e.clientX, e.clientY] : null; });
 canvas.addEventListener('pointerup', e => {
   if (!press || walk.active || Math.hypot(e.clientX - press[0], e.clientY - press[1]) > 6) return;
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
-  if (phaseOn('z') && state.floor === ALL && inRect([-43.2, -1.2, -66.4, -34], camera.position.x, camera.position.z)) return; // sedang menonton di dalam dome
+  if ((phaseOn('z') || laga.panel || aturLayar.panel || ikut.panel) && state.floor === ALL && inRect([-43.2, -1.2, -66.4, -34], camera.position.x, camera.position.z)) return; // sedang menonton di dalam dome
   if (inside()) { // klik di dalam denah memilih ruangan
     const p = ray.ray.intersectPlane(new THREE.Plane(V3(0, 1, 0), -LEVEL[state.floor].y - .7), hitAt);
     const r = p && ROOMS.find(q => q.floor === state.floor && phaseOn(q.phase) && p.x > q.rect[0] && p.x < q.rect[1] && p.z > q.rect[2] && p.z < q.rect[3]);
@@ -920,7 +991,7 @@ function frame() {
   if (walk.active) walk.update(dt); else { controls.update(); camera.position.y = Math.max(camera.position.y, .8); }
  
   if (state.life) life.update(dt, { dream: state.dream, on: p => phaseOn(p) && (p !== 'k' || shownFloors() > 3) && (p !== 'l' || shownFloors() > 4), teras: options.teras, floors: Math.min(5, shownFloors(), state.aktif), night: state.night, open: state.open, fill: sim.on && sim.now ? fill : null, player: walk.active && walk.floor === 1 && !walk.onFlight ? walk.pos : null });
-  runPentas(dt); tontonBus(); twinPeople.visible = phaseOn('U') && state.life; moveSecret(dt); turnNeedle();
+  runPentas(dt); runJadwal(dt); runOlahraga(dt); runLayar(); tontonBus(); twinPeople.visible = phaseOn('U') && state.life; moveSecret(dt); turnNeedle();
   if (dirty) { renderer.shadowMap.needsUpdate = true; dirty--; }
   renderer.render(scene, camera);
 }
