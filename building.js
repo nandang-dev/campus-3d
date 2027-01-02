@@ -315,7 +315,7 @@ let flight; const landing = {}; // jalur tangga & bordes atas, dipakai mode jala
     const p = at(0, s * 1.75, 0); cyl(p[0], 0, .5, p[2], .3, .26, mat.white, 16); cyl(p[0], .5, 1.35, p[2], .17, .16, mat.ornament, 14); cyl(p[0], 1.35, 1.45, p[2], .24, .24, mat.ornament, 14);
     const q = W(p[0], p[2]); raw(() => add(new THREE.SphereGeometry(.17, 14, 10), mat.ornament, T(q[0], 1.6, q[1])));
   }
-  for (let t = 0; t < 1; t += .02) if (soffit(t) < 1.95) for (let o = -half(t); o <= half(t); o += .3) { const p = at(t, o, 0), [x, z] = W(p[0], p[2]); blockers[1].push([x - .12, x + .12, z - .12, z + .12]); } // bagian tangga yang terlalu rendah untuk dilewati
+  for (let t = 0; t < 1; t += .02) if (soffit(t) < 1.95) for (let o = -half(t); o <= half(t); o += .3) { const p = at(t, o, 0), [x, z] = W(p[0], p[2]); blockers[1].push(Object.assign([x - .12, x + .12, z - .12, z + .12], { tangga: true })); } // bagian tangga yang terlalu rendah untuk dilewati
  // Bordes: menutup celah antara ujung tangga yang miring dan tepi balkon
   const flat2 = p => [p[0], p[2]], e0 = flat2(at(1, -1.15, 0)), e1 = flat2(at(1, 1.15, 0)), k0 = [-8.3, 9.2], k1 = [-8.3, 10.1], r1 = flat2(at(1, 1.05, 0));
   layer = 'c1'; const slab = new THREE.ExtrudeGeometry(new THREE.Shape([e0, e1, k1, k0, [-8.3, 8.8]].map(([x, z]) => new THREE.Vector2(x, -z))), { depth: .3, bevelEnabled: false }); slab.rotateX(-Math.PI / 2); add(slab, mat.concrete, T(0, Y.deck2 - .296, 0));
@@ -518,11 +518,11 @@ for (const [key, mesh] of campus.signs) groups[key].add(mesh);
 const secret = new THREE.Group(); groups.f1d.add(secret); secret.userData.open = 0;
 { const by = new Map(); for (const [g, m] of campus.secret) (by.get(m) ?? by.set(m, []).get(m)).push(g); for (const [m, list] of by) { const o = new THREE.Mesh(mergeGeometries(list), m); o.castShadow = o.receiveShadow = true; secret.add(o); } }
 function moveSecret(dt) {
-  const near = walk.active ? walk.floor === 1 && Math.hypot(walk.pos.x - SECRET.wall, walk.pos.z - (SECRET.z0 + SECRET.z1) / 2) < 2 : state.dream && state.floor === 1, // denah lantai 1: selalu terbuka supaya jalannya terlihat
+  const near = walk.active ? walk.floor === 1 && Math.hypot(walk.pos.x - geser(walk.pos.x) - SECRET.wall, walk.pos.z - (SECRET.z0 + SECRET.z1) / 2) < 2 : state.dream && state.floor === 1, // denah lantai 1: selalu terbuka supaya jalannya terlihat
      o = secret.userData.open, t = Math.max(0, Math.min(1, o + (near ? dt : -dt) / .9));
   if (t === o) return;
   const ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
-  secret.userData.open = t; secret.position.set(ease(t / .55) * .52, 0, ease((t - .5) / .5) * 1.1); dirty = Math.max(dirty, 1);
+  secret.userData.open = t; secret.position.set(ease(t / .55) * .52, 0, ease((t - .5) / .5) * 1.1); secretTwin?.position.copy(secret.position); dirty = Math.max(dirty, 1);
 }
 
 /* ---------- Gedung kembar: memakai geometri gedung utama yang sama, hanya digeser ---------- */
@@ -549,7 +549,10 @@ const twin = new THREE.Group(), twins = {}; twin.position.x = UNI.dx; scene.add(
     if (o.position.lengthSq()) { const { x, z } = o.position; if (diHalaman(x, z) || diPlaza(x, z)) g.add(o.clone()); continue; } // papan nama
     const q = saring(o.geometry, (x, y, z) => diPlaza(x, z) || (diHalaman(x, z) && !(o.material === mat.leaf && z < 17.4 && y > 1.2))); if (q.attributes.position.count) { const m = new THREE.Mesh(q, o.material); m.castShadow = o.castShadow; m.receiveShadow = true; g.add(m); }
   } }
-  for (const b of blockers[1].filter(b => !'UQ'.includes(b.phase || '-') && ((b[0] > 3.38 && b[1] < 12 && b[2] > 11.45 && b[3] < 17.4) || (b[0] > -4.46 && b[1] < 8.3 && b[2] > 21.5 && b[3] < 27.4) || (diPlaza(b[0], b[2]) && diPlaza(b[1], b[3]))))) { const dx = UNI.dx + (b.phase === 'j' ? GESER_LAPAK : 0); blockers[1].push(Object.assign([b[0] + dx, b[1] + dx, b[2], b[3]], { phase: 'U' })); }; }
+  // Dinding dan perabot lantai 1 Gedung 2: penghalang Gedung 1 yang digeser; dan = fase aslinya, yang juga harus aktif
+  for (const b of blockers[1].filter(b => !b.tangga && !'UTQYZ'.includes(b.phase || '-') && b[0] > -12.3 && b[1] < 12.4 && b[2] > -21.3 && b[3] < 17.4 && !(diPlaza(b[0], b[2]) && diPlaza(b[1], b[3])) && !(b[0] > 3.38 && b[2] > 11.45))) blockers[1].push(Object.assign([b[0] + UNI.dx, b[1] + UNI.dx, b[2], b[3]], { phase: 'U', dan: b.phase, optional: b.optional }));
+  for (const b of blockers[1].filter(b => !'UQ'.includes(b.phase || '-') && (b.tangga || (b[0] > 3.38 && b[1] < 12 && b[2] > 11.45 && b[3] < 17.4) || (b[0] > -4.46 && b[1] < 8.3 && b[2] > 21.5 && b[3] < 27.4) || (diPlaza(b[0], b[2]) && diPlaza(b[1], b[3]))))) { const dx = UNI.dx + (b.phase === 'j' ? GESER_LAPAK : 0); blockers[1].push(Object.assign([b[0] + dx, b[1] + dx, b[2], b[3]], { phase: 'U' })); }; }
+const secretTwin = twins.f1d?.children[groups.f1d.children.indexOf(secret)]; // pintu rahasia dapur di Gedung 2, bergerak bersama yang asli
 function showTwin() { twin.visible = phaseOn('U'); for (const key in twins) { const { visible, position } = groups[key]; twins[key].visible = visible; twins[key].position.set(position.x, position.y, 0); } }
 let lapak = 0;
 /** Geser dua gerobak beserta orang dan penghalangnya, sehingga gapura belakang food court lurus ke jalan kaki dome. */
@@ -619,9 +622,9 @@ function setSun(h) {
   if (sim.on) simulate(); $('hr').textContent = `${String(Math.floor(h)).padStart(2, '0')}.${String(h % 1 * 60).padStart(2, '0')}`; $('sun').value = h; dirty = 2;
 }
 function setLights() {
-  campus.lamp.emissiveIntensity = .5 + state.night * 1.6;
+  campus.lamp.emissiveIntensity = .5 + state.night * 1.6; const dx = walk.active ? geser(walk.pos.x) : 0; // lampu ruangan ikut ke gedung tempat pemain berjalan, supaya jumlahnya tidak bertambah
   const high = (walk.active ? walk.floor : state.floor) === 5; // lampu lantai 4 dipakai bergantian dengan lantai 5 supaya jumlah lampu tidak bertambah
-  for (const l of campus.lights) { const f = l.userData.floor; if (f === 4) l.position.y = high ? 19.7 : 15.4; if (l.userData.dome) { if (phaseOn('z')) continue; l.position.set(...l.userData.home); l.color.set('#fff1d8'); l.intensity = phaseOn('s') ? 12 + state.night * 90 : 0; continue; } if (l.userData.court) { l.intensity = state.dream && state.open ? state.night * 16 : 0; continue; } l.intensity = !state.dream || f > shownFloors() || f > state.aktif || f === 4 && !phaseOn('k') ? 0 : f ? 6 + state.night * 34 : state.night * 40; }
+  for (const l of campus.lights) { const f = l.userData.floor; if (!l.userData.dome) l.position.x = (l.userData.x ??= l.position.x) + dx; if (f === 4) l.position.y = high ? 19.7 : 15.4; if (l.userData.dome) { if (phaseOn('z')) continue; l.position.set(...l.userData.home); l.color.set('#fff1d8'); l.intensity = phaseOn('s') ? 12 + state.night * 90 : 0; continue; } if (l.userData.court) { l.intensity = state.dream && state.open ? state.night * 16 : 0; continue; } l.intensity = !state.dream || f > shownFloors() || f > state.aktif || f === 4 && !phaseOn('k') ? 0 : f ? 6 + state.night * 34 : state.night * 40; }
 }
 /** Apakah lapisan fase ini tampil sekarang? Daftar fase ada di PHASES. */
 const DOME_USE = { b: 'Olahraga', e: 'Acara', z: 'Pentas seni', r: 'Robotika' }; // isi dome, berganti lewat satu tombol
@@ -706,18 +709,33 @@ const FLOOR3 = { rects: [[9.9, 11.25, -14.4, -12.6]], polys: [plan(mainOutline(.
 /** Posisi di tangga masjid bagi orang yang sedang di lantai f. */
 const diTangga = (x, z, f) => phaseOn('T') ? masjidStep(x, z, f, phaseOn('f')) : null;
 const clearance = createOccluder(() => [...Object.values(groups).filter(g => g.visible && g.children.length).map(g => [g, 0]), ...(twin.visible ? Object.values(twins).filter(g => g.visible && g.children.length).map(g => [g, twin.position.x]) : [])]);
+/** Jarak geser Gedung 2 untuk titik x di sekitarnya; 0 di tempat lain atau bila universitas belum dibangun. */
+function geser(x) { return x < UNI.dx + 13.8 && phaseOn('U') ? UNI.dx : 0; }
+/** Bagian denah Gedung 1 yang berlaku di Gedung 2: seluruh lantai atas, dan di lantai 1 hanya di dalam gedung. */
+const diKembar = (f, x, z) => geser(x) !== 0 && (f > 1 || indoor(x - UNI.dx, z));
+/** Nama tempat untuk mode jalan. */
+function namaZona(r, f, stairs, x, z) {
+  if (stairs === 'luar') return 'Tangga luar ke ruang kelas';
+  if (stairs) return stairs === 'putar' ? 'Tangga putar' : 'Tangga';
+  if (f === 4 + added()) return 'Atap: area tandon air';
+  if (r?.id === 'kafe' && x > 7.9) return 'Belakang bar: dekati rak gelas di sebelah mesin kopi untuk masuk dapur';
+  if (diTangga(x, z, f)?.lo === f) return 'Tangga masjid'; if (r && 'Tcf'.includes(r.phase || '-')) return r.name; if (f === 2 && x < -18) return 'Serambi masjid';
+  if (r) return `Lantai ${f}: ${r.name}`;
+  if (options.teras && f > 1 && Math.abs(x) < 6.4 && z > 12) return `Lantai ${f}: Teras ${f % 2 ? 'kafe' : 'belajar'}`;
+  if (f > 1 || indoor(x, z)) return `Lantai ${f}: ${Math.abs(x) < 3.4 && z > -9.6 && z < 9.4 ? 'Koridor' : f > 1 ? 'Balkon' : z > 11 ? 'Teras' : 'Selasar'}`;
+  if (options.uni && inUni(x, z)) return z < -33 ? 'Parkir belakang' : x > -45 ? (z < SELASAR.z1 ? 'Selasar tengah' : 'Parkir depan') : x > -51 ? 'Jalan Gedung 2' : z < -21.5 ? 'Taman tengah' : 'Halaman Gedung 2';
+  if (inLot(x, z)) return `Parkir tahap ${inLot(x, z)}`;
+  if (options.stt && z < -27.8 && x < 1.4) return 'Halaman dome';
+  return z > 11.5 ? 'Taman depan' : z < -53.3 ? 'Taman belakang' : z < -45.6 ? 'Parkir motor' : z < -27.8 ? 'Parkir mobil' : x < -12 || z < -22.2 ? 'Jalur samping' : 'Plaza belakang';
+}
 const walk = createWalk({
   avatar: createAvatar(scene), clearance, onView: third => { $('pov').textContent = `Ganti ke orang ${third ? 'pertama' : 'ketiga'}`; },
   phaseOn, steps: diTangga,
   camera, canvas, stick: $('stick'), flight,
-  areas: {
-    get 1() { return yardNow(); },
-    get 2() { return phaseOn('f') ? FLOOR2N : phaseOn('T') ? FLOOR2M : FLOOR2; },
-    get 4() { return phaseOn('k') ? FLOOR4 : ROOF; }, get 5() { return phaseOn('l') ? FLOOR4 : ROOF; }, 6: ROOF,
-    get 3() { return phaseOn('f') ? FLOOR3M : FLOOR3; },
-  },
+  geser, areas: (f, kembar) => f === 1 ? yardNow() : f === 2 ? kembar ? FLOOR2 : phaseOn('f') ? FLOOR2N : phaseOn('T') ? FLOOR2M : FLOOR2 : f === 3 ? !kembar && phaseOn('f') ? FLOOR3M : FLOOR3 : f < 6 && phaseOn(f === 4 ? 'k' : 'l') ? FLOOR4 : ROOF, // masjid hanya menyambung ke Gedung 1
+  roomAt: (f, x, z) => { const k = diKembar(f, x, z); return ROOMS.find(q => q.floor === f && phaseOn(q.phase) && !(k && 'UTcf'.includes(q.phase || '-')) && inRect(q.rect, k ? x - UNI.dx : x, z)); },
   rise: (f, x, z) => {
-    const naik = f < 3 ? diTangga(x, z, f) : null; if (naik?.lo === f) return f === 1 ? -.45 + naik.s * LEVEL[2].y : naik.s * (LEVEL[3].y - LEVEL[2].y);
+    const naik = f < 3 ? diTangga(x, z, f) : null; if (naik?.lo === f) return f === 1 ? -.45 + naik.s * LEVEL[2].y : naik.s * (LEVEL[3].y - LEVEL[2].y); x -= geser(x);
     if (f === 3) return x > -18 && z < -11.6 && x < wingEdge(z) ? .24 : 0;
     if (f !== 1 || indoor(x, z)) return 0;
     if (x > CAFE_STEP.x0 && x < CAFE_STEP.x1 && z > CAFE_STEP.z0 && z < CAFE_STEP.z2) return -.45 * Math.max(0, (z - CAFE_STEP.z1) / (CAFE_STEP.z2 - CAFE_STEP.z1)); // bordes & tangga kafe
@@ -726,20 +744,7 @@ const walk = createWalk({
     if (Math.abs(x) < 1.9 && z >= 16 && z < 17.05) return -.45 * (z - 16) / 1.05; // tangga teras
     return -.45;                                                                  // halaman
   },
-  zoneName: (r, f, stairs, x, z) => {
-    if (stairs === 'luar') return 'Tangga luar ke ruang kelas';
-    if (stairs) return stairs === 'putar' ? 'Tangga putar' : 'Tangga';
-    if (f === 4 + added()) return 'Atap: area tandon air';
-    if (r?.id === 'kafe' && x > 7.9) return 'Belakang bar: dekati rak gelas di sebelah mesin kopi untuk masuk dapur';
-    if (diTangga(x, z, f)?.lo === f) return 'Tangga masjid'; if (r && 'Tcf'.includes(r.phase || '-')) return r.name; if (f === 2 && x < -18) return 'Serambi masjid';
-    if (r) return `Lantai ${f}: ${r.name}`;
-    if (options.teras && f > 1 && Math.abs(x) < 6.4 && z > 12) return `Lantai ${f}: Teras ${f % 2 ? 'kafe' : 'belajar'}`;
-    if (f > 1 || indoor(x, z)) return `Lantai ${f}: ${Math.abs(x) < 3.4 && z > -9.6 && z < 9.4 ? 'Koridor' : f > 1 ? 'Balkon' : z > 11 ? 'Teras' : 'Selasar'}`;
-    if (options.uni && inUni(x, z)) return z < -33 ? 'Parkir belakang' : x > -45 ? (z < SELASAR.z1 ? 'Selasar tengah' : 'Parkir depan') : x > -51 ? 'Jalan Gedung 2' : z < -21.5 ? 'Taman tengah' : 'Halaman Gedung 2';
-    if (inLot(x, z)) return `Parkir tahap ${inLot(x, z)}`;
-    if (options.stt && z < -27.8 && x < 1.4) return 'Halaman dome';
-    return z > 11.5 ? 'Taman depan' : z < -53.3 ? 'Taman belakang' : z < -45.6 ? 'Parkir motor' : z < -27.8 ? 'Parkir mobil' : x < -12 || z < -22.2 ? 'Jalur samping' : 'Plaza belakang';
-  },
+  zoneName: (r, f, stairs, x, z) => (stairs ? geser(x) : diKembar(f, x, z)) ? `Gedung 2, ${namaZona(r, f, stairs, x - UNI.dx, z).replace(/^[LT]/, s => s.toLowerCase())}` : namaZona(r, f, stairs, x, z),
   onZone: name => { $('where').textContent = name; setLights(); ui(); },
   onExit: () => { controls.enabled = true; document.body.classList.remove('walking'); state.view = ''; if (state.floor < ALL) flyTo(...cutaway(state.floor), true); else goto('depan', true); refresh(); },
 });
