@@ -98,7 +98,7 @@ export const GAPURA_DOME = 1.95, GESER_LAPAK = 1.8;
 export const YARD = [[12.05, 27.72], [12.05, -11.9], ...LOT.slice(1, 14), [-18.2, 27.72]];
 
 /** Isi yang bisa ditampilkan atau dihilangkan pengguna. */
-export const options = { teras: true, stt: false, uni: false, masjid: false, masjid2: false, dome: 'b', park: 0, up: 0, bus: [], folds: {} }; // stt = lahan diperluas; uni = lahan universitas dan Gedung 2 (butuh stt dan park 2); masjid = masjid di atas parkiran (butuh park 2); dome = fase isi dome: 'b' olahraga, 'e' acara, 'r' robotika; park = tahap perluasan parkir 0..2; up = jumlah lantai tambahan 0..2; bus = daftar kendaraan tour yang datang, kunci TOUR; folds = sekat yang sedang dibuka, per id FOLDS
+export const options = { teras: true, stt: false, uni: false, masjid: false, masjid2: false, dome: 'b', sport: ['bulu', 'campur', 'basket', 'basket'], park: 0, up: 0, bus: [], folds: {} }; // stt = lahan diperluas; uni = lahan universitas dan Gedung 2 (butuh stt dan park 2); masjid = masjid di atas parkiran (butuh park 2); dome = fase isi dome: 'b' olahraga, 'e' acara, 'r' robotika; park = tahap perluasan parkir 0..2; up = jumlah lantai tambahan 0..2; bus = daftar kendaraan tour yang datang, kunci TOUR; folds = sekat yang sedang dibuka, per id FOLDS
 
 export const FLOOR_TITLE = { 1: 'Lantai 1: ruang publik', 2: 'Lantai 2: kelas, lab komputer & studio', 3: 'Lantai 3: kelas & lab IoT', 4: 'Lantai 4: lab, kelas & riset', 5: 'Lantai 5: lab, kelas & riset' };
 

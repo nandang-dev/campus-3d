@@ -99,7 +99,7 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
 
   { // penghuni dome: acak sendiri, supaya simulasi kampus tidak ikut berubah
     const keep = seed; seed = 4711;
-    for (const q of crowd) if (!/^[UTcf]$/.test(q.phase)) { const p = Object.assign(person(people.length), { bag: false, f: 1, sit: true }, q, { gate: q.phase }); if (q.play) { p.veil = false; for (const k of ['torso', 'armL', 'armR']) P[k].setColorAt(p.i, col.set(q.play.team ? '#d3202a' : '#f4f2ec')); } else p.idle = true; p.phase = rnd() * 6.28; people.push(p); }
+    for (const q of crowd) if (!/^[UTcf]$/.test(q.phase)) { const p = Object.assign(person(people.length), { bag: false, f: 1, sit: true }, q, { gate: q.phase }); p.idle = true; p.phase = rnd() * 6.28; people.push(p); }
     spawn(4); spawn(5); seed = keep;
   }
   { // kursi cadangan untuk simulasi, dengan acak sendiri
@@ -113,21 +113,12 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
     }
     seed = lanjut;
     // Tiap orang masuk satu zona dan mendapat urutan acak di zonanya: simulasi menampilkan sebagian sesuai keterisian
-    const zones = new Map(); for (const p of people) { p.zone = !p.sit ? 'jalan' : p.play ? null : zoneOf(p); if (p.zone) (zones.get(p.zone) ?? zones.set(p.zone, []).get(p.zone)).push(p); }
+    const zones = new Map(); for (const p of people) { p.zone = !p.sit ? 'jalan' : zoneOf(p); if (p.zone) (zones.get(p.zone) ?? zones.set(p.zone, []).get(p.zone)).push(p); }
     for (const list of zones.values()) { const seatsOnly = list.filter(p => !p.stand || p.zone === 'musala').map(p => [rnd(), p]).sort((a, b) => a[0] - b[0]); seatsOnly.forEach(([, p], i) => { p.order = i; }); }
     seed = keep;
   }
   /** Jumlah tempat di satu zona untuk tahap yang sedang tampil. */
   const seatsIn = (zone, on, teras, top) => people.filter(p => p.zone === zone && p.f <= top && p.order !== undefined && on(p.gate) && (teras || !p.optional));
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(.12, 16, 12), new THREE.MeshStandardMaterial({ color: '#d9692b', roughness: .8 })); campusRoot.add(ball);
-  /** Pemain basket berlari menyusuri lintasan halus; bola didribel bergantian. */
-  function playBall(p, t) {
-    const { a, b, u, v, p: o } = p.play, f = q => [p.x + a * Math.sin(u * q + o), p.z + b * Math.sin(v * q + o * 1.7)], [x, z] = f(t), [m, n] = f(t + .05), run = Math.hypot(m - x, n - z) / .05, yaw = Math.atan2(m - x, n - z);
-    pose(p, x, p.y, z, yaw, Math.sin(t * 7 + o) * Math.min(.7, run * .25), false);
-    if (players.indexOf(p) === Math.floor(t / 5) % players.length) ball.position.set(x + Math.sin(yaw) * .45 + Math.cos(yaw) * .2, p.y + .12 + Math.abs(Math.sin(t * 5.5)) * .75, z + Math.cos(yaw) * .45 - Math.sin(yaw) * .2);
-  }
-  const players = people.filter(p => p.play);
-
   // Drone dan robot pengikut garis di dome mode robotika
   const machines = [0, 1, 2, 3].map(i => { const g = build(i < 2 ? make.drone() : make.rover()); if (i < 2) g.scale.setScalar(1.5); else g.scale.setScalar(1.6); campusRoot.add(g); return g; });
   function runMachines(t) {
@@ -177,7 +168,6 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
     if (s.dir > 0 ? s.d > flight.len + .2 : s.d < -.6) { p.f = s.dir > 0 ? 2 : 1; p.g = GRAPHS[p.f]; p.at = p.g.portal; p.stair = null; p.path = []; }
   }
   function stepPerson(p, dt, t) {
-    if (p.play) return playBall(p, t);
     if (p.idle) { if (!p.posed) { pose(p, p.x, p.y, p.z, p.yaw + Math.sin(p.phase) * .07, Math.sin(p.phase) * .08, !p.stand); p.posed = true; } return; } // penonton diam: cukup dihitung sekali
     if (p.sit) return pose(p, p.x, p.y, p.z, p.yaw + Math.sin(t * .4 + p.phase) * .07, Math.sin(t * 1.3 + p.phase) * .08, !p.stand);
     if (p.stair) return climb(p, dt);
@@ -481,7 +471,7 @@ export function createLife({ scene, make, seats, crowd = [], slots, ground, flig
     time += dt; campusRoot.visible = dream; drive(dt, player); if (!dream) return;
     const part = night > .5 ? .4 : 1;
     for (const p of people) { p.shown = p.f <= floors && on(p.gate) && (teras || !p.optional) && (open || !p.court) && (fill && p.zone ? p.order === undefined ? fill(p.zone) > 0 || p.f === 1 : p.rank < fill(p.zone) : !p.extra && ((p.i * 7 % 10) / 10 < part || (p.court && p.stand))); if (p.shown) stepPerson(p, dt, time); else if (p.posed !== false) { hide(p); if (p.idle) p.posed = false; } }
-    ball.visible = on('b'); for (const g of machines) g.visible = on('r'); if (on('r')) runMachines(time);
+    for (const g of machines) g.visible = on('r'); if (on('r')) runMachines(time);
     for (const k in P) P[k].instanceMatrix.needsUpdate = true; blobs.instanceMatrix.needsUpdate = true;
   }
   /** Hitung ulang tempat duduk per zona (tahap atau teras berganti); mengembalikan jumlahnya. */
