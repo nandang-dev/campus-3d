@@ -1,6 +1,7 @@
 // Tahap STT: perluasan lahan di belakang (samping kiri parkiran), berisi dome serbaguna.
-// Fase: 's' = tahap STT; isi dome: 'b' = olahraga, 'e' = acara, 'r' = robotika; 'p' = lahan sebelum diperluas.
+// Fase: 's' = tahap STT; isi dome: 'b' = olahraga, 'e' = acara, 'r' = robotika, 'z' = pentas seni (pentas.js); 'p' = lahan sebelum diperluas.
 import * as THREE from 'three';
+import { RUANG_PENTAS, buildPentas } from './pentas.js';
 
 /** Batas lahan perluasan (meter). */
 export const PLOT = { x: -45, back: -68, front: -27.8 };
@@ -16,7 +17,8 @@ const STAGE = { x0: -32.2, x1: -12.2, z0: -65.9, z1: -61.4, h: .8 };
 const CHAIRS = { rows: 20, blocks: 4, cols: 12, w: .54, d: .9, aisle: 1.8, z: -58.6 };
 
 export const EXPANSION_ROOMS = [
-  { id: 'dome', floor: 1, phase: 's', name: 'Dome', desc: 'Dua lapangan basket ukuran penuh berdampingan, dengan tribun di kedua sisi. Pintu utamanya di ujung kanan depan, dekat Gedung 1, dan dua pintu lain di sudut belakang. Tombol Dome di atas mengganti isinya: olahraga, acara (panggung dan 960 kursi), atau robotika (lintasan robot, robot sepak bola, labirin, dan area drone berjaring).', rect: [-42.9, -1.5, -66.1, -34.3], spawn: [-6.2, -36], look: [-22, -54] },
+  ...RUANG_PENTAS, // sebelum dome, karena letaknya di dalam dome
+  { id: 'dome', floor: 1, phase: 's', name: 'Dome', desc: 'Dua lapangan basket ukuran penuh berdampingan, dengan tribun di kedua sisi. Pintu utamanya di ujung kanan depan, dekat Gedung 1, dan dua pintu lain di sudut belakang. Tombol Dome di atas mengganti isinya: olahraga, acara (panggung dan 960 kursi), pentas seni (simulasi konser dari pintu dibuka sampai penonton pulang), atau robotika (lintasan robot, robot sepak bola, labirin, dan area drone berjaring).', rect: [-42.9, -1.5, -66.1, -34.3], spawn: [-6.2, -36], look: [-22, -54] },
   { id: 'lobi-dome', floor: 1, phase: 's', name: 'Lobi dome', desc: 'Pintu utama dome: meja tiket dan peminjaman lapangan.', rect: [-11.7, -1.35, -34, -30], spawn: [-6.2, -31], look: [-6.2, -40] },
   { id: 'ganti-wanita', floor: 1, phase: 's', name: 'Ganti wanita', desc: 'Ruang ganti dengan loker, bangku, dan tiga bilik toilet.', rect: [-18.7, -11.7, -34, -30], spawn: [-17.7, -33], look: [-12.2, -32] },
   { id: 'ganti-pria', floor: 1, phase: 's', name: 'Ganti pria', desc: 'Ruang ganti dengan loker, bangku, dan tiga bilik toilet.', rect: [-25.7, -18.7, -34, -30], spawn: [-19.6, -33.2], look: [-25.2, -32] },
@@ -192,5 +194,6 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
         if (rnd() < .72 - r * .03) crowd.push({ x, z: zc, yaw: Math.PI, y: FLOOR, phase: 'e' }); }
     }
   });
+  during('f1', 'z', () => buildPentas({ box, c, block, hang }));
   return crowd;
 }
