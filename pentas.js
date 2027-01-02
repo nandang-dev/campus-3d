@@ -28,7 +28,7 @@ const AKHIR = RUNDOWN.at(-1), TOTAL = AKHIR.mulai + AKHIR.lama, SELESAI = 21.75;
 
 /** Letak kamera [posisi, sasaran]. */
 export const KAMERA = {
-  penonton: ['Penonton', [CX, 5, -35.4], [CX, 3.2, -56]],
+  penonton: ['Penonton', [CX, 5.3, -35.95], [CX, 3.2, -56]],
   samping: ['Samping', [-37.4, 5.2, -44.6], [-21, 2.6, -55.5]],
   panggung: ['Panggung', [CX + 3, 4.6, -60], [CX - 1, 1.6, -45.5]],
   belakang: ['Belakang panggung', [-21.6, 7.1, -61.75], [-21.6, .7, -64.9]],

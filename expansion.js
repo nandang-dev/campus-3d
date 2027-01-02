@@ -2,11 +2,12 @@
 // Fase: 's' = tahap STT; isi dome: 'b' = olahraga, 'e' = acara, 'r' = robotika, 'z' = pentas seni (pentas.js); 'p' = lahan sebelum diperluas.
 import * as THREE from 'three';
 import { RUANG_PENTAS, buildPentas } from './pentas.js';
+import { OPS, RUANG_BALKON, LANTAI, TRIBUN_AKHIR, buildBalkon } from './balkon.js';
 
 /** Batas lahan perluasan (meter). */
 export const PLOT = { x: -45, back: -68, front: -27.8 };
 /** Dome: dinding luar aula, depan lobi, tinggi dinding, dan puncak atap lengkung. */
-export const DOME = { x0: -43.2, x1: -1.2, z0: -66.4, z1: -34, lobby: -30, wall: 4.6, top: 11.4 };
+export const DOME = { x0: -43.2, x1: -1.2, z0: -66.4, z1: -34, lobby: -30, wall: 7.6, top: 14.4 };
 const COURTS = [-30.7, -13.64], MID = -50.2, FLOOR = .06;                 // sumbu dua lapangan 28 x 15 m, memanjang searah z; 2 m bebas ke tribun di kedua sisi dan di antaranya
 const RUANG = [-43.05, -25.7, -18.7, -11.7, -1.35];                             // batas ruang depan: gudang | ganti pria | ganti wanita | lobi
 /** Pintu lebar gudang, cukup untuk gawang futsal didorong lewat. */
@@ -20,11 +21,12 @@ const CHAIRS = { rows: 20, blocks: 4, cols: 12, w: .54, d: .9, aisle: 1.8, z: -5
 
 export const EXPANSION_ROOMS = [
   ...RUANG_PENTAS, // sebelum dome, karena letaknya di dalam dome
-  { id: 'dome', floor: 1, phase: 's', name: 'Dome', desc: 'Dua lapangan basket ukuran penuh berdampingan, dengan tribun di kedua sisi. Pintu utamanya di ujung kanan depan, dekat Gedung 1, dan dua pintu lain di sudut belakang. Tombol Dome di atas mengganti isinya: olahraga (basket, futsal, voli, badminton, tenis meja, dan catur, bisa dicampur di sisi kiri dan kanan), acara (panggung dan 960 kursi), pentas seni (simulasi konser dari pintu dibuka sampai penonton pulang), atau robotika (lintasan robot, robot sepak bola, labirin, dan area drone berjaring).', rect: [-42.9, -1.5, -66.1, -34.3], spawn: [-6.2, -36], look: [-22, -54] },
-  { id: 'lobi-dome', floor: 1, phase: 's', name: 'Lobi dome', desc: 'Pintu utama dome: meja tiket dan peminjaman lapangan.', rect: [-11.7, -1.35, -34, -30], spawn: [-6.2, -31], look: [-6.2, -40] },
+  { id: 'dome', floor: 1, phase: 's', name: 'Dome', desc: 'Dua lapangan basket ukuran penuh berdampingan, dengan tribun di kedua sisi dan balkon di atasnya. Pintu utamanya di ujung kanan depan, dekat Gedung 1, dan dua pintu lain di sudut belakang. Tombol Dome di atas mengganti isinya: olahraga (basket, futsal, voli, badminton, tenis meja, dan catur, bisa dicampur di sisi kiri dan kanan), acara (panggung dan 960 kursi), pentas seni (simulasi konser dari pintu dibuka sampai penonton pulang), atau robotika (lintasan robot, robot sepak bola, labirin, dan area drone berjaring).', rect: [-42.9, -1.5, -66.1, -34.3], spawn: [-6.2, -36], look: [-22, -54] },
+  { id: 'lobi-dome', floor: 1, phase: 's', name: 'Lobi dome', desc: 'Pintu utama dome: meja tiket dan peminjaman lapangan.', rect: [-11.7, OPS.x, -34, -30], spawn: [-6.2, -31], look: [-6.2, -40] },
   { id: 'ganti-wanita', floor: 1, phase: 's', name: 'Ganti wanita', desc: 'Ruang ganti dengan loker, bangku, dan tiga bilik toilet.', rect: [-18.7, -11.7, -34, -30], spawn: [-17.7, -33], look: [-12.2, -32] },
   { id: 'ganti-pria', floor: 1, phase: 's', name: 'Ganti pria', desc: 'Ruang ganti dengan loker, bangku, dan tiga bilik toilet.', rect: [-25.7, -18.7, -34, -30], spawn: [-19.6, -33.2], look: [-25.2, -32] },
   { id: 'gudang-dome', floor: 1, phase: 's', name: 'Gudang dome', desc: 'Selebar sisi kiri depan dome: gawang futsal, karpet badminton, tiang dan net, meja tenis meja, papan catur, bola, serta kursi acara. Pintu lebarnya cukup untuk mendorong gawang. Alat yang sedang dipakai di lapangan tidak ada di raknya.', rect: [-43.05, -25.7, -34, -30], spawn: [-34.6, -32.4], look: [-41, -31.8] },
+  ...RUANG_BALKON,
 ];
 
 /** Apakah titik ini masuk lahan perluasan? Dipakai untuk menyembunyikan padi tetangga. */
@@ -55,14 +57,14 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
 
   /* ---------- Dome: dinding dan atap ---------- */
   const LOW = 2.6; // dinding di atas batas ini ikut lapisan plafon, supaya denah lantai 1 memperlihatkan isinya
-  /** Dinding sejajar sumbu x ('x') atau z ('z') dengan bukaan pintu [a, b] setinggi 2,4 m. */
-  const wallRun = (axis, at0, from, to, gaps, y0, y1, solid = c.wall) => {
+  /** Dinding sejajar sumbu x ('x') atau z ('z') dengan bukaan pintu [a, b] setinggi 2,4 m; dasar = tinggi lantainya, 0 di lantai 1. */
+  const wallRun = (axis, at0, from, to, gaps, y0, y1, solid = c.wall, dasar = 0) => {
     const put = (a, b, lo, hi, m, th = t / 2) => axis === 'x' ? box(a, b, lo, hi, at0 - th, at0 + th, m) : box(at0 - th, at0 + th, lo, hi, a, b, m);
-    let cur = from;
+    let cur = from; const kaki = y0 < dasar + 1, atas = dasar + 2.4, lantai = dasar ? 2 : 1;
     for (const [a, b] of [...gaps, [to, to]]) {
-      if (a > cur) { put(cur, a, y0, y1, solid); if (y0 < 1) axis === 'x' ? block(1, cur, a, at0 - t / 2, at0 + t / 2) : block(1, at0 - t / 2, at0 + t / 2, cur, a); }
-      if (b > a && y1 > 2.4) put(a, b, Math.max(2.4, y0), y1, solid);
-      if (b > a && y0 < 1) for (const e of [a, b]) put(e - .05, e + .05, 0, 2.4, c.accent, t / 2 + .03);
+      if (a > cur) { put(cur, a, y0, y1, solid); if (kaki) axis === 'x' ? block(lantai, cur, a, at0 - t / 2, at0 + t / 2) : block(lantai, at0 - t / 2, at0 + t / 2, cur, a); }
+      if (b > a && y1 > atas) put(a, b, Math.max(atas, y0), y1, solid);
+      if (b > a && kaki) for (const e of [a, b]) put(e - .05, e + .05, dasar, atas, c.accent, t / 2 + .03);
       cur = b;
     }
   };
@@ -71,10 +73,10 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
     wallRun('x', z0 + t / 2, x0, x1, BELAKANG, y0, y1);
     wallRun('x', z1 - t / 2, x0, x1, [GUDANG, [-27.8, -26.4], [-20.8, -19.4], [-18, -16.6], DOOR], y0, y1);
   };
-  const tribun = ([tepi, arah, n], p = -63.5, q = -37) => {
+  const tribun = ([tepi, arah, n], p = -63.5, q = TRIBUN_AKHIR) => {
     const X = u => tepi + arah * u, kotak = (u, v, y0, y1, a, b, m) => box(Math.min(X(u), X(v)), Math.max(X(u), X(v)), y0, y1, a, b, m);
     for (let i = 0; i < n; i++) { const a = i * BARIS, h = .45 * (n - i); kotak(a, a + BARIS, 0, h, p, q, c.kerb); kotak(a + .33, a + .73, h, h + .05, p + .1, q - .1, i % 2 ? c.accent : c.fabric2);
-      for (let z = p + .6; z < q - .5; z += .62) if (rnd() < .26) crowd.push({ x: X(a + .48), z, y: h - .36, yaw: arah * Math.PI / 2, phase: 's' }); }
+      for (let z = p + .6; z < -37.5; z += .62) if (rnd() < .26 && z < q - .5) crowd.push({ x: X(a + .48), z, y: h - .36, yaw: arah * Math.PI / 2, phase: 's' }); }
     block(1, Math.min(X(0), X(n * BARIS)), Math.max(X(0), X(n * BARIS)), p, q);
   };
   during('f1', 's', () => {
@@ -102,9 +104,10 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
     for (const [text, a] of [['Gudang dome', -35.5], ['Gudang dome', -27.1], ['Ganti pria', -20.1], ['Ganti wanita', -17.3]]) hang(text, a, 2.72, z1 - t - .03, .22, Math.PI, 'f1s');
   });
   during('c1', 's', () => {
-    shell(LOW, wall);
-    wallRun('x', lobby - t / 2, RUANG[0], RUANG[4], [], LOW, 3.5); for (const x of [RUANG[0], RUANG[4]]) wallRun('z', x, z1, lobby, [], LOW, 3.5);
-    box(RUANG[0] - .3, RUANG[4] + .3, 3.5, 3.7, z1, lobby + .3, c.accent); box(-11.5, -1.5, 3.1, 3.25, lobby, lobby + 1.7, c.accent); // atap lobi dan kanopi pintu
+    shell(LOW, LANTAI);
+    box(RUANG[0] - .3, RUANG[4] + .3, 3.5, 3.8, lobby, lobby + .3, c.accent); for (const [a, b] of [[x0 - .1, x0], [x1, x1 + .1]]) box(a, b, 3.5, 3.8, z0, z1, c.accent); box(-11.5, -1.5, 3.1, 3.25, lobby, lobby + 1.7, c.accent); // lis lantai atas dan kanopi pintu
+  });
+  during('c2', 's', () => {
     // Atap lengkung: busur elips menerus sepanjang aula
     const N = 56, over = .7, arc = (r, h) => Array.from({ length: N + 1 }, (_, i) => { const a = Math.PI * i / N; return [cx + r * Math.cos(a), wall + h * Math.sin(a)]; });
     const outer = arc(R + .5, top - wall), under = arc(R + .3, top - wall - .22).reverse(), ext = (pts, depth, z, m) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), { depth, bevelEnabled: false }); add(g, m, T(0, 0, z)); };
@@ -119,8 +122,8 @@ export function buildExpansion({ at, raw, box, cyl, add, T, mat, c, road, rnd, f
       box(x0, x1, wall - .1, wall + .12, z - .1, z + .18, c.accent);
     }
     for (const x of [-36, -28.7, -15.7, -8.4]) for (const z of [-61, -53.8, -46.6, -39.4]) { const y = wall + (top - wall - .75) * Math.sqrt(1 - ((x - cx) / (R - .3)) ** 2); box(x - .5, x + .5, y - .12, y, z - .2, z + .2, c.lamp); }
-    hang('Dome', -6.2, 4.05, lobby + .02, .62, 0, 'c1s');
   });
+  buildBalkon({ during, box, cyl, add, T, c, block, hang, wallRun, crowd, dome: { ...DOME, t } });
 
   /* ---------- Robotika: arena robot di satu lapangan, area drone berjaring di lapangan lain ---------- */
   during('f1', 'r', () => {

@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCampus, blockers, LEVEL, ROOMS, STAIR, ALLEY, LOT, YARD, FLOOR_TITLE, RAMP, CAFE_STEP, SECRET, rails3, options, FOLDS, GAPURA_DOME, GESER_LAPAK } from './campus.js';
 import { PLOT, inPlot } from './expansion.js';
 import { BILIK_UMUM } from './toilet.js';
+import { BALKON_AREA, LANTAI, balkonStep, diBalkon } from './balkon.js';
 import { COURT_SEATS, SELASAR, UNI, UNI_LOTS, inUni } from './university.js';
 import { MASJID, MASJID_ATAS, MASJID_LINES, masjidStep } from './masjid.js';
 import { LOTS, inLot, yardFor } from './parking.js';
@@ -103,7 +104,7 @@ const bins = Object.fromEntries(LAYERS.flatMap(l => PHASES.map(p => [l + p, new 
 let layer = 'site', phase = '', sink = null;
 /** Jalankan fn dan kembalikan geometrinya tanpa memasukkannya ke bangunan (untuk benda bergerak). */
 const capture = fn => { const n = blockers[1].length; sink = []; raw(fn); const out = sink; sink = null; blockers[1].length = n; return out; };
-const at = (l, p, fn) => { const o = [layer, phase], n = blockers[1].length, n2 = blockers[2].length; layer = l; phase = p; fn(); [layer, phase] = o; if (p === 'f') for (const b of blockers[2].slice(n2)) b.phase ??= p; if ('asberpz01234567kUVMNOPQTWXYZij'.includes(p) && p) { for (const b of blockers[1].slice(n)) b.phase ??= p; } };
+const at = (l, p, fn) => { const o = [layer, phase], n = blockers[1].length, n2 = blockers[2].length; layer = l; phase = p; fn(); [layer, phase] = o; if (p === 'f' || p === 's') for (const b of blockers[2].slice(n2)) b.phase ??= p; if ('asberpz01234567kUVMNOPQTWXYZij'.includes(p) && p) { for (const b of blockers[1].slice(n)) b.phase ??= p; } };
 function add(geo, m, matrix) {
   let g = geo.index ? geo.toNonIndexed() : geo.clone();
   if (matrix) g.applyMatrix4(matrix);
@@ -707,8 +708,9 @@ const ROOF = { rects: [[9.9, 11.25, -14.4, -12.9], [9.3, 12.7, -13.1, -8.9]], po
 const FLOOR4 = { rects: [[9.9, 11.25, -14.4, -12.6], [WING4.x0, WING4.x1, WING4.z0, -11.9]], polys: [plan(mainOutline(.7).all)], lines: [RAIL4, RAIL4L, RAIL4R].flatMap(r => { const p = plan(r); return p.slice(1).map((q, i) => [p[i], q]); }) };
 const FLOOR2 = { rects: [[9.9, 11.25, -14.4, -11.9]], polys: [plan(mainOutline(0).all), plan(wingOutline(-.2)), landing.poly], lines: landing.rails }, FLOOR2M = { ...FLOOR2, polys: [...FLOOR2.polys, MASJID.area], lines: [...landing.rails, ...MASJID_LINES.satu] }, FLOOR2N = { ...FLOOR2M, lines: [...landing.rails, ...MASJID_LINES.dua] };
 const FLOOR3 = { rects: [[9.9, 11.25, -14.4, -12.6]], polys: [plan(mainOutline(.7).all), plan(wingOutline(.6))], lines: rails3(wingOutline).flatMap(r => { const p = plan(r); return p.slice(1).map((q, i) => [p[i], q]); }) }, FLOOR3M = { ...FLOOR3, polys: [...FLOOR3.polys, MASJID_ATAS.poly], lines: [...FLOOR3.lines, ...MASJID_ATAS.lines] };
-/** Posisi di tangga masjid bagi orang yang sedang di lantai f. */
-const diTangga = (x, z, f) => phaseOn('T') ? masjidStep(x, z, f, phaseOn('f')) : null;
+const berbalkon = new Map(), denganBalkon = a => { if (!phaseOn('s')) return a; if (!berbalkon.has(a)) berbalkon.set(a, { ...a, rects: [...a.rects, ...BALKON_AREA] }); return berbalkon.get(a); };
+/** Posisi di tangga masjid atau tangga balkon dome bagi orang yang sedang di lantai f. */
+const diTangga = (x, z, f) => (phaseOn('s') ? balkonStep(x, z, f) : null) ?? (phaseOn('T') ? masjidStep(x, z, f, phaseOn('f')) : null);
 const clearance = createOccluder(() => [...Object.values(groups).filter(g => g.visible && g.children.length).map(g => [g, 0]), ...(twin.visible ? Object.values(twins).filter(g => g.visible && g.children.length).map(g => [g, twin.position.x]) : [])]);
 /** Jarak geser Gedung 2 untuk titik x di sekitarnya; 0 di tempat lain atau bila universitas belum dibangun. */
 function geser(x) { return x < UNI.dx + 13.8 && phaseOn('U') ? UNI.dx : 0; }
@@ -720,8 +722,8 @@ function namaZona(r, f, stairs, x, z) {
   if (stairs) return stairs === 'putar' ? 'Tangga putar' : 'Tangga';
   if (f === 4 + added()) return 'Atap: area tandon air';
   if (r?.id === 'kafe' && x > 7.9) return 'Belakang bar: dekati rak gelas di sebelah mesin kopi untuk masuk dapur';
-  if (diTangga(x, z, f)?.lo === f) return 'Tangga masjid'; if (r && 'Tcf'.includes(r.phase || '-')) return r.name; if (f === 2 && x < -18) return 'Serambi masjid';
-  if (r) return `Lantai ${f}: ${r.name}`;
+  if (diTangga(x, z, f)?.lo === f) return diBalkon(x, z) ? 'Tangga balkon dome' : 'Tangga masjid'; if (r && 'Tcf'.includes(r.phase || '-')) return r.name; if (f === 2 && x < -18 && !r) return 'Serambi masjid';
+  if (r?.floor === 2 && r.phase === 's') return r.name; if (r) return `Lantai ${f}: ${r.name}`;
   if (options.teras && f > 1 && Math.abs(x) < 6.4 && z > 12) return `Lantai ${f}: Teras ${f % 2 ? 'kafe' : 'belajar'}`;
   if (f > 1 || indoor(x, z)) return `Lantai ${f}: ${Math.abs(x) < 3.4 && z > -9.6 && z < 9.4 ? 'Koridor' : f > 1 ? 'Balkon' : z > 11 ? 'Teras' : 'Selasar'}`;
   if (options.uni && inUni(x, z)) return z < -33 ? 'Parkir belakang' : x > -45 ? (z < SELASAR.z1 ? 'Selasar tengah' : 'Parkir depan') : x > -51 ? 'Jalan Gedung 2' : z < -21.5 ? 'Taman tengah' : 'Halaman Gedung 2';
@@ -733,10 +735,10 @@ const walk = createWalk({
   avatar: createAvatar(scene), clearance, onView: third => { $('pov').textContent = `Ganti ke orang ${third ? 'pertama' : 'ketiga'}`; },
   phaseOn, steps: diTangga,
   camera, canvas, stick: $('stick'), flight,
-  geser, areas: (f, kembar) => f === 1 ? yardNow() : f === 2 ? kembar ? FLOOR2 : phaseOn('f') ? FLOOR2N : phaseOn('T') ? FLOOR2M : FLOOR2 : f === 3 ? !kembar && phaseOn('f') ? FLOOR3M : FLOOR3 : f < 6 && phaseOn(f === 4 ? 'k' : 'l') ? FLOOR4 : ROOF, // masjid hanya menyambung ke Gedung 1
+  geser, areas: (f, kembar) => f === 1 ? yardNow() : f === 2 ? kembar ? FLOOR2 : denganBalkon(phaseOn('f') ? FLOOR2N : phaseOn('T') ? FLOOR2M : FLOOR2) : f === 3 ? !kembar && phaseOn('f') ? FLOOR3M : FLOOR3 : f < 6 && phaseOn(f === 4 ? 'k' : 'l') ? FLOOR4 : ROOF, // masjid hanya menyambung ke Gedung 1
   roomAt: (f, x, z) => { const k = diKembar(f, x, z); return ROOMS.find(q => q.floor === f && phaseOn(q.phase) && !(k && 'UTcf'.includes(q.phase || '-')) && inRect(q.rect, k ? x - UNI.dx : x, z)); },
   rise: (f, x, z) => {
-    const naik = f < 3 ? diTangga(x, z, f) : null; if (naik?.lo === f) return f === 1 ? -.45 + naik.s * LEVEL[2].y : naik.s * (LEVEL[3].y - LEVEL[2].y); x -= geser(x);
+    const naik = f < 3 ? diTangga(x, z, f) : null; if (naik?.lo === f) return f === 1 ? -.45 + naik.s * (naik.tinggi ?? LEVEL[2].y) : naik.s * (LEVEL[3].y - LEVEL[2].y); if (f === 2 && diBalkon(x, z)) return LANTAI - LEVEL[2].y; x -= geser(x);
     if (f === 3) return x > -18 && z < -11.6 && x < wingEdge(z) ? .24 : 0;
     if (f !== 1 || indoor(x, z)) return 0;
     if (x > CAFE_STEP.x0 && x < CAFE_STEP.x1 && z > CAFE_STEP.z0 && z < CAFE_STEP.z2) return -.45 * Math.max(0, (z - CAFE_STEP.z1) / (CAFE_STEP.z2 - CAFE_STEP.z1)); // bordes & tangga kafe
