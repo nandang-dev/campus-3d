@@ -33,7 +33,7 @@ export const perlu = (fase, sport) => {
 };
 /** Persediaan gudang: 12 meja tenis meja dan 24 set catur; yang tersisa di gudang = persediaan dikurangi yang dipakai. */
 const STOK = { 'tenis meja': 12, catur: 24 };
-export const KAMERA_OLAHRAGA = { tribun: ['Tribun', [-40.6, 5.4, -43], [-24, .4, -51.5]], ujung: ['Ujung', [-22.2, 6, -35.2], [-22.2, .2, -54]], atas: ['Atas', [-22.2, 36, -24], [-22.2, 0, -51]] };
+export const KAMERA_OLAHRAGA = { tribun: ['Tribun', [-38.8, 5.7, -41.5], [-24, .4, -51.5]], ujung: ['Ujung', [-22.2, 6, -35.2], [-22.2, .2, -54]], atas: ['Atas', [-22.2, 36, -24], [-22.2, 0, -51]] };
 
 export function createOlahraga({ scene, blockers }) {
   let seed = 3391; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
@@ -111,12 +111,12 @@ export function createOlahraga({ scene, blockers }) {
   for (let n = 0; n < 6; n++) tumpuk.catur.push(kumpul(null, ({ box }) => { const y = LANTAI + n * .24; for (let i = 0; i < 4; i++) { box(-29.1, -28.2, y + i * .035, y + i * .035 + .03, -32.6, -31.9, mat.kayu); box(-29 + i * .2, -28.83 + i * .2, y + .145, y + .215, -32.5, -32.05, mat.gelap); } }, gudang));
   blockers[1].push(Object.assign([-39.2, -37.7, -31.95, -30.55], { phase: 's' }), Object.assign([-29.1, -28.2, -32.6, -31.9], { phase: 's' }));
 
-  /** Ring basket menempel di dinding; lengannya terlipat ke atas selama sisinya dipakai cabang lain. */
+  /** Ring basket menempel di dinding belakang dan di tepi balkon depan; lengannya terlipat ke atas selama sisinya dipakai cabang lain. */
   const ring = [0, 1].flatMap(sisi => [-1, 1].map(s => {
-    const x = PUSAT[sisi], back = s > 0 ? -34.3 : -66.1, P0 = 3.4, face = CZ + s * 12.8, rim = CZ + s * BASKET.ring, g = new THREE.Group(); g.position.set(x, P0, back);
+    const x = PUSAT[sisi], back = s > 0 ? -35.8 : -66.1, P0 = 3.4, face = CZ + s * 12.8, rim = CZ + s * BASKET.ring, g = new THREE.Group(); g.position.set(x, P0, back);
     const isi = kumpul(null, ({ box, add }) => { const kotak = (a, b, p, q, z, w, m) => box(a, b, p - P0, q - P0, Math.min(z, w) - back, Math.max(z, w) - back, m); for (const o of [-.45, .45]) kotak(o - .05, o + .05, 3.35, 3.45, face, back, mat.baja); kotak(-.9, .9, 2.9, 3.95, face - .02, face + .02, mat.putih); for (const [a, b, p, q] of [[-.3, .3, 3.05, 3.1], [-.3, .3, 3.45, 3.5], [-.3, -.25, 3.05, 3.5], [.25, .3, 3.05, 3.5]]) kotak(a, b, p, q, face - .03, face + .03, mat.merah);
       add(new THREE.TorusGeometry(.225, .018, 8, 24).rotateX(Math.PI / 2).translate(0, 3.05 - P0, rim - back), mat.merah); add(new THREE.CylinderGeometry(.22, .14, .42, 14, 3, true).translate(0, 2.83 - P0, rim - back), mat.jala); kotak(-.05, .05, 3.03, 3.07, face, rim + s * .22, mat.merah); }, g);
-    isi.userData = { sisi, s }; root.add(g); kumpul(null, ({ box }) => { for (const o of [-.45, .45]) box(x + o - .05, x + o + .05, LANTAI, 3.45, back - s * .1 - .05, back - s * .1 + .05, mat.baja); }); return isi;
+    isi.userData = { sisi, s }; root.add(g); kumpul(null, ({ box }) => { for (const o of [-.45, .45]) if (s < 0) box(x + o - .05, x + o + .05, LANTAI, 3.45, back + .05, back + .15, mat.baja); else box(x + o - .05, x + o + .05, 3.35, 3.5, back - .05, back + 1.2, mat.baja); }); /* yang depan menggantung di bawah pelat balkon */ return isi;
   }));
 
   /* ---------- Pemain: satu mesh per bagian tubuh ---------- */

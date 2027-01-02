@@ -92,7 +92,7 @@ export function createWalk({ phaseOn, steps = () => null, flight, camera, canvas
     const s = steps(x, z, floor), was = steps(pos.x, pos.z, floor); // tangga masjid: dihitung sebagai lantai bawahnya (lo) sampai puncaknya, lalu pindah ke lantai di atasnya
     if (s !== null) {
       if (was === null && (floor === s.lo ? s.s > .15 : s.s < .85)) return; // hanya lewat kaki atau puncaknya
-      const f = floor; floor = s.lo; if (!free(x, z, s.s > .3 ? 'T' : null)) { floor = f; return; } pos.x = x; pos.z = z; return;
+      const f = floor; floor = s.lo; if (!free(x, z, s.s > .3 ? s.only ?? 'T' : null)) { floor = f; return; } pos.x = x; pos.z = z; return;
     }
     if (was !== null && was.s > .85 && floor === was.lo) { floor++; if (!free(x, z)) { floor--; return; } pos.x = x; pos.z = z; return; }
     const near = polar(x, z), lx = x - geser(x);
